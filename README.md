@@ -1,6 +1,6 @@
 # Swipe
 
-Монгол хэл дээрх мэдээний сайт: https://beni622121.github.io/swipe
+Монгол хэл дээрх мэдээний сайт: https://beni622121.github.io/Swipe
 
 ## Хэрхэн ажилладаг вэ
 
