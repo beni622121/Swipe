@@ -1,0 +1,61 @@
+# Swipe Редакц — Sveltia CMS. Log in with a GitHub token ("Sign In Using Access Token").
+backend:
+  name: github
+  repo: beni622121/swipe
+  branch: main
+  commit_messages:
+    create: "Шинэ мэдээ: {{slug}}"
+    update: "Засвар: {{slug}}"
+    delete: "Устгав: {{slug}}"
+    uploadMedia: "Зураг: {{path}}"
+    deleteMedia: "Зураг устгав: {{path}}"
+
+media_folder: static/uploads
+public_folder: /uploads
+
+collections:
+  - name: posts
+    label: Мэдээ
+    label_singular: Мэдээ
+    folder: content/posts
+    format: json
+    extension: json
+    create: true
+    delete: true
+    slug: "{{year}}{{month}}{{day}}-{{hour}}{{minute}}{{second}}"
+    summary: "{{title}}"
+    sortable_fields: [date, title]
+    view_filters:
+      - {label: Ноорог, field: draft, pattern: true}
+      - {label: Онцлох, field: featured, pattern: true}
+    fields:
+      - {name: title, label: Гарчиг, widget: string}
+      - {name: dek, label: Товч агуулга, widget: text, required: false, hint: "Нүүр хуудас, хуваалцах үед харагдана. 1–2 өгүүлбэр."}
+      - name: cat
+        label: Ангилал
+        widget: select
+        default: society
+        options:
+          - {label: Улс төр, value: politics}
+          - {label: Эдийн засаг, value: economy}
+          - {label: Нийгэм, value: society}
+          - {label: Спорт, value: sport}
+          - {label: Технологи, value: tech}
+          - {label: Соёл, value: culture}
+      - {name: date, label: Нийтлэх огноо, widget: datetime, hint: "Ирээдүйн цаг сонговол тэр үед нийтлэгдэнэ (өдөр бүрийн шинэчлэлтээр)."}
+      - {name: byline, label: Сурвалжлагч, widget: string, required: false}
+      - {name: image, label: Нүүр зураг, widget: image, required: false}
+      - {name: featured, label: Нүүрэнд онцлох, widget: boolean, default: false, required: false}
+      - {name: draft, label: Ноорог (сайтад гаргахгүй), widget: boolean, default: false, required: false}
+      - {name: body, label: Мэдээний текст, widget: markdown}
+
+  - name: settings
+    label: Тохиргоо
+    files:
+      - name: site
+        label: Сайтын нэр, уриа
+        file: content/settings.json
+        format: json
+        fields:
+          - {name: name, label: Сайтын нэр, widget: string}
+          - {name: tagline, label: Уриа, widget: string}

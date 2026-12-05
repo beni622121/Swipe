@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Swipe static site builder. Standard library only.
+
+content/posts/*.json  -> article pages, home, categories, RSS, sitemap
+content/settings.json -> site name and tagline
+static/               -> copied as is (styles, scripts, /admin editor, /uploads)
+
+Usage: python build.py [--base /swipe] [--url https://example.com/swipe]
+"""
+import argparse, datetime as dt, hashlib, html, json, pathlib, re, shutil, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent
+OUT = ROOT / "_site"
+UB = dt.timezone(dt.timedelta(hours=8))
+
+CATS = [
+    ("politics", "Улс төр", "#3d7bff"),
+    ("economy", "Эдийн засаг", "#19c39c"),
+    ("society", "Нийгэм", "#ff7a3d"),
+    ("sport", "Спорт", "#ff3b30"),
+    ("tech", "Технологи", "#9b6bff"),
+    ("culture", "Соёл", "#ffb020"),
+]
+CM = {c[0]: c for c in CATS}
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--base", default="")
+ap.add_argument("--url", default="")
+args = ap.parse_args()
+BASE = args.base.rstrip("/")
+URL = (args.url or BASE).rstrip("/")
+
+e = lambda s: html.escape(str(s if s is not None else ""), quote=True)
+cat = lambda k: CM.get(k, CATS[0])
+
+
+def load_json(p, default):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception as ex:  # a broken file must not break the whole site
+        print(f"warning: skipped {p.name}: {ex}", file=sys.stderr)
+        return default
+
+
+SET = load_json(ROOT / "content/settings.json", {})
+NAME = SET.get("name") or "Swipe"
+TAG = SET.get("tagline") or "Мэдээг шинэ өнцгөөс"
+
+
+def parse_date(s):
+    try:
+        d = dt.datetime.fromisoformat(str(s).strip().replace("Z", "+00:00"))
+    except Exception:
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=UB)
+    return d.astimezone(UB)
+
+
+def fmt(d):
+    return f"{d.year} оны {d.month}-р сарын {d.day}" if d else ""
+
+
+def fmt_t(d):
+    return f"{fmt(d)}, {d:%H:%M}" if d else ""
+
+
+def link(path):
+    return f"{BASE}{path}"
+
+
+def safe_url(u):
+    u = html.unescape(u).strip()
+    if u.startswith(("https://", "http://")):
+        return e(u)
+    if u.startswith("/"):
+        return e(BASE + u)
+    return ""
+
+
+# ---------- minimal markdown ----------
+def inline(s):
+    s = re.sub(r"\\([\\`*_{}\[\]()#+\-.!>])", r"\1", s)
+    s = e(s)
+
+    def img(m):
+        u = safe_url(m.group(2))
+        return f'<img src="{u}" alt="{m.group(1)}" loading="lazy">' if u else ""
+
+    def a(m):
+        u = safe_url(m.group(2))
+        return f'<a href="{u}" rel="noopener">{m.group(1)}</a>' if u else m.group(1)
+
+    s = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;.*?&quot;)?\)", img, s)
+    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;.*?&quot;)?\)", a, s)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"__(.+?)__", r"<strong>\1</strong>", s)
+    s = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", s)
+    s = re.sub(r"(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)", r"<em>\1</em>", s)
+    return s
+
+
+def markdown(text):
+    out, para, lst, quote = [], [], None, []
+
+    def flush():
+        nonlocal para, lst, quote
+        if para:
+            out.append("<p>" + " ".join(inline(x) for x in para) + "</p>")
+        if lst:
+            tag, items = lst
+            out.append(f"<{tag}>" + "".join(f"<li>{inline(i)}</li>" for i in items) + f"</{tag}>")
+        if quote:
+            out.append("<blockquote>" + markdown("\n".join(quote)) + "</blockquote>")
+        para, lst, quote = [], None, []
+
+    for raw in str(text or "").replace("\r\n", "\n").split("\n"):
+        line = raw.rstrip()
+        s = line.strip()
+        if not s:
+            flush(); continue
+        if quote and not s.startswith(">"):
+            flush()
+        m = re.match(r"^(#{1,6})\s+(.*)$", s)
+        if m:
+            flush()
+            lvl = min(len(m.group(1)) + 1, 4)
+            out.append(f"<h{lvl}>{inline(m.group(2))}</h{lvl}>"); continue
+        if s.startswith(">"):
+            if para or lst: flush()
+            quote.append(re.sub(r"^>\s?", "", s)); continue
+        if re.match(r"^(-{3,}|\*{3,})$", s):
+            flush(); out.append("<hr>"); continue
+        m = re.match(r"^([-*+]|\d+[.)])\s+(.*)$", s)
+        if m:
+            tag = "ol" if m.group(1)[0].isdigit() else "ul"
+            if para or (lst and lst[0] != tag): flush()
+            if not lst: lst = (tag, [])
+            lst[1].append(m.group(2)); continue
+        if lst: flush()
+        para.append(s)
+    flush()
+    return "\n".join(out)
+
+
+def plain(text, n=160):
+    t = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", str(text or ""))
+    t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
+    t = re.sub(r"[#>*_`]", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t if len(t) <= n else t[: n - 1].rstrip() + "…"
+
+
+# ---------- art ----------
+def hsh(s):
+    return int(hashlib.md5(str(s).encode()).hexdigest()[:8], 16)
+
+
+def art(pid, col):
+    h = hsh(pid); x = 80 + h % 240; y = 50 + (h >> 4) % 90; r = 40 + (h >> 7) % 40; k = f"g{h}"
+    lines = "".join(f'<line x1="{200+(i-4)*12}" y1="140" x2="{200+(i-4)*110}" y2="250" stroke="#fff" stroke-opacity=".12"/>' for i in range(9))
+    lines += "".join(f'<line x1="0" y1="{150+i*i*5}" x2="400" y2="{150+i*i*5}" stroke="#fff" stroke-opacity=".1"/>' for i in range(5))
+    return (f'<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>'
+            f'<linearGradient id="{k}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b1a"/><stop offset=".6" stop-color="{col}" stop-opacity=".55"/><stop offset="1" stop-color="#070b1a"/></linearGradient>'
+            f'<radialGradient id="{k}o" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="{col}"/><stop offset="1" stop-color="#070b1a"/></radialGradient>'
+            f'<radialGradient id="{k}h"><stop offset="0" stop-color="{col}" stop-opacity=".7"/><stop offset="1" stop-color="{col}" stop-opacity="0"/></radialGradient></defs>'
+            f'<rect width="400" height="250" fill="url(#{k}b)"/>{lines}<circle cx="{x}" cy="{y}" r="{r*2.2:.0f}" fill="url(#{k}h)"/>'
+            f'<ellipse cx="{x}" cy="{y+r+30}" rx="{r*.9:.0f}" ry="{r*.16:.0f}" fill="#000" opacity=".45"/>'
+            f'<circle cx="{x}" cy="{y}" r="{r}" fill="url(#{k}o)"/><circle cx="{x+r*1.9:.0f}" cy="{y+r*.6:.0f}" r="{r*.28:.0f}" fill="url(#{k}o)"/></svg>')
+
+
+def picture(p):
+    u = safe_url(p.get("image") or "")
+    if u:
+        return f'<img src="{u}" alt="" loading="lazy">'
+    return art(p["id"], cat(p.get("cat"))[2])
+
+
+# ---------- load posts ----------
+posts = []
+for f in sorted((ROOT / "content/posts").glob("*.json")):
+    p = load_json(f, None)
+    if not isinstance(p, dict) or not p.get("title") or p.get("draft"):
+        continue
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", f.stem):
+        print(f"warning: skipped {f.name}: file name must be latin letters, digits, - or _", file=sys.stderr)
+        continue
+    p["id"] = f.stem
+    p["d"] = parse_date(p.get("date")) or dt.datetime.fromtimestamp(f.stat().st_mtime, UB)
+    p["u"] = parse_date(p.get("updated"))
+    if p["d"] > dt.datetime.now(UB) + dt.timedelta(minutes=5):
+        continue  # scheduled for later
+    if p.get("cat") not in CM:
+        p["cat"] = "society"
+    posts.append(p)
+posts.sort(key=lambda p: p["d"], reverse=True)
+
+
+# ---------- templates ----------
+def kick(p):
+    c = cat(p["cat"])
+    return f'<div class="kick" style="--c:{c[2]}">{e(c[1])}<time datetime="{p["d"].isoformat()}">{fmt(p["d"])}</time></div>'
+
+
+def card(p):
+    return (f'<a class="card" href="{link("/a/" + p["id"] + "/")}"><div class="art">{picture(p)}</div>'
+            f'<div class="ct">{kick(p)}<h3>{e(p["title"])}</h3><p>{e(p.get("dek") or plain(p.get("body"), 140))}</p></div></a>')
+
+
+def page(title, desc, body, path, cls="", og_img=""):
+    canon = URL + path
+    full = e(title + (" · " + NAME if title != NAME else ""))
+    nav = f'<a href="{link("/")}" class="{"on" if path == "/" else ""}">Нүүр</a>' + "".join(
+        f'<a href="{link("/cat/" + c[0] + "/")}" class="{"on" if path == "/cat/" + c[0] + "/" else ""}">{c[1]}</a>' for c in CATS)
+    return f"""<!DOCTYPE html>
+<html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{full}</title><meta name="description" content="{e(desc)}">
+<link rel="canonical" href="{e(canon)}"><link rel="alternate" type="application/rss+xml" title="{e(NAME)}" href="{link('/rss.xml')}">
+<meta property="og:site_name" content="{e(NAME)}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{e(canon)}"><meta property="og:type" content="{'article' if path.startswith('/a/') else 'website'}">{f'<meta property="og:image" content="{og_img}">' if og_img else ''}<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#070b1a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070b1a'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23ff3b30'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{link('/style.css')}">
+</head><body class="{cls}">
+<canvas id="gl" aria-hidden="true"></canvas><div class="bgfx"></div>
+<header class="top"><div class="wrap topi"><a class="logo" href="{link('/')}"><i></i><span>{e(NAME)}</span></a><nav class="nav">{nav}</nav></div></header>
+<main>{body}</main>
+<footer><div class="wrap"><div class="fbig">{e(NAME)}</div><div class="frow"><span>{e(TAG)}</span><span><a href="{link('/rss.xml')}">RSS</a> · © {dt.datetime.now(UB).year} {e(NAME)}</span></div></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+<script src="{link('/app.js')}" defer></script>
+</body></html>"""
+
+
+def empty(msg):
+    return f'<div class="wrap"><div class="empty"><h2>{msg}</h2></div></div>'
+
+
+def home():
+    word = "".join(f'<span style="animation-delay:{i*60}ms">{e(ch)}</span>' for i, ch in enumerate(NAME))
+    hero = (f'<section class="wrap hero"><h1 aria-label="{e(NAME)}">{word}</h1><div class="hrow"><p>{e(TAG)}</p>'
+            f'<span class="hint"><b></b>Гүйлгэж үзээрэй</span></div></section>')
+    if not posts:
+        return hero + empty("Одоогоор нийтлэл алга")
+    lead = next((p for p in posts[:12] if p.get("featured")), posts[0])
+    rest = [p for p in posts if p is not lead]
+    out = (f'<div class="wrap"><a class="lead rv" href="{link("/a/" + lead["id"] + "/")}"><div class="art">{picture(lead)}</div>'
+           f'<div class="tx">{kick(lead)}<h2>{e(lead["title"])}</h2><p class="dek">{e(lead.get("dek") or plain(lead.get("body")))}</p><span class="more">Унших</span></div></a>')
+    if rest:
+        out += ('<section class="sec rv"><div class="sech"><h2>Шинэ</h2><div class="ctl"><button data-rail="-1" aria-label="Өмнөх">←</button>'
+                '<button data-rail="1" aria-label="Дараах">→</button></div></div><div class="rail" id="rail" tabindex="0">'
+                + "".join(card(p) for p in rest[:12]) + "</div></section>")
+    for c in CATS:
+        xs = [p for p in rest if p["cat"] == c[0]][:3]
+        if xs:
+            out += (f'<section class="sec rv"><div class="sech"><h2 style="color:{c[2]}">{c[1]}</h2><a href="{link("/cat/" + c[0] + "/")}">Бүгдийг үзэх →</a></div>'
+                    f'<div class="grid">{"".join(card(p) for p in xs)}</div></section>')
+    return hero + out + "</div>"
+
+
+def cat_page(c):
+    xs = [p for p in posts if p["cat"] == c[0]]
+    grid = f'<div class="grid">{"".join(card(p) for p in xs)}</div>' if xs else '<p class="empty">Энэ ангилалд нийтлэл алга.</p>'
+    return (f'<div class="wrap" style="padding-top:48px"><section class="sec"><div class="sech"><h1 class="ch" style="color:{c[2]}">{c[1]}</h1>'
+            f'<span class="msg">{len(xs)} нийтлэл</span></div>{grid}</section></div>')
+
+
+def article(p):
+    c = cat(p["cat"])
+    more = [x for x in posts if x["cat"] == p["cat"] and x is not p][:3]
+    upd = f'<span>Шинэчилсэн: {fmt_t(p["u"])}</span>' if p["u"] and p["u"] - p["d"] > dt.timedelta(minutes=1) else ""
+    dek = f'<p class="dek">{e(p["dek"])}</p>' if p.get("dek") else ""
+    by = f'<span>Сурвалжлагч: <b>{e(p["byline"])}</b></span>' if p.get("byline") else ""
+    rel = (f'<section class="sec"><div class="sech"><h2>Холбоотой</h2></div><div class="grid">{"".join(card(x) for x in more)}</div></section>') if more else ""
+    return (f'<div class="wrap"><article class="story"><a class="back" href="{link("/cat/" + c[0] + "/")}">← {c[1]}</a><div class="sp">{kick(p)}'
+            f'<h1>{e(p["title"])}</h1>{dek}'
+            f'<div class="by">{by}<span>{fmt_t(p["d"])}</span>{upd}</div><div class="art">{picture(p)}</div>'
+            f'<div class="body">{markdown(p.get("body"))}</div>'
+            f'<div class="share"><button class="btn" data-copy="{e(URL + "/a/" + p["id"] + "/")}">Холбоос хуулах</button>'
+            f'<a class="btn" href="https://www.facebook.com/sharer/sharer.php?u={e(URL + "/a/" + p["id"] + "/")}" target="_blank" rel="noopener">Facebook-д хуваалцах</a></div>'
+            f'</div></article>{rel}</div>')
+
+
+def write(path, text):
+    f = OUT / path.lstrip("/")
+    if path.endswith("/"):
+        f = f / "index.html"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text, encoding="utf-8")
+
+
+# ---------- build ----------
+if OUT.exists():
+    shutil.rmtree(OUT)
+shutil.copytree(ROOT / "static", OUT)
+(OUT / ".nojekyll").write_text("")
+cname = ROOT / "CNAME"
+if cname.exists():
+    shutil.copy(cname, OUT / "CNAME")
+
+write("/", page(NAME, TAG, home(), "/", "home"))
+for c in CATS:
+    write(f"/cat/{c[0]}/", page(c[1], f"{c[1]} — {NAME}", cat_page(c), f"/cat/{c[0]}/", "home"))
+for p in posts:
+    img = p.get("image") or ""
+    og = e(URL.split(BASE)[0] + BASE + img) if img.startswith("/") else (e(img) if img.startswith("https://") else "")
+    write(f"/a/{p['id']}/", page(p["title"], p.get("dek") or plain(p.get("body")), article(p), f"/a/{p['id']}/", "read", og))
+write("/404.html", page("Хуудас олдсонгүй", TAG, empty(f'Хуудас олдсонгүй<br><a class="btn pri" href="{link("/")}">Нүүр хуудас</a>'), "/404.html", "read"))
+
+items = "".join(
+    f"<item><title>{e(p['title'])}</title><link>{e(URL)}/a/{p['id']}/</link><guid>{e(URL)}/a/{p['id']}/</guid>"
+    f"<pubDate>{p['d'].strftime('%a, %d %b %Y %H:%M:%S %z')}</pubDate><category>{e(cat(p['cat'])[1])}</category>"
+    f"<description>{e(p.get('dek') or plain(p.get('body')))}</description></item>" for p in posts[:50])
+write("/rss.xml", f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>{e(NAME)}</title><link>{e(URL)}/</link>'
+                  f'<description>{e(TAG)}</description><language>mn</language>{items}</channel></rss>')
+urls = [URL + "/"] + [f"{URL}/cat/{c[0]}/" for c in CATS] + [f"{URL}/a/{p['id']}/" for p in posts]
+write("/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                      + "".join(f"<url><loc>{e(u)}</loc></url>" for u in urls) + "</urlset>")
+write("/robots.txt", f"User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: {URL}/sitemap.xml\n")
+print(f"built {len(posts)} posts into {OUT}")
