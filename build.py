@@ -82,6 +82,39 @@ def safe_url(u):
     return ""
 
 
+# ---------- embeds (official posts stay on their own servers) ----------
+EMBED_SCRIPTS = set()
+
+
+def embed(url):
+    u = html.unescape(str(url or "")).strip()
+    if not re.match(r"^https://", u):
+        return ""
+    q = e(u)
+    m = re.match(r"^https://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?v=|shorts/|live/)|youtu\.be/)([\w-]{6,20})", u)
+    if m:
+        return (f'<div class="emb emb-yt"><iframe src="https://www.youtube-nocookie.com/embed/{m.group(1)}" title="YouTube" loading="lazy" '
+                'allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>')
+    if re.match(r"^https://(?:www\.)?instagram\.com/(?:p|reel|tv)/[\w-]+", u):
+        EMBED_SCRIPTS.add('<script async src="https://www.instagram.com/embed.js"></script>')
+        return f'<div class="emb"><blockquote class="instagram-media" data-instgrm-permalink="{q}" data-instgrm-version="14"><a href="{q}" rel="noopener">Instagram пост үзэх</a></blockquote></div>'
+    if re.match(r"^https://(?:www\.)?(?:x|twitter)\.com/\w+/status/\d+", u):
+        EMBED_SCRIPTS.add('<script async src="https://platform.twitter.com/widgets.js"></script>')
+        tw = q.replace("https://x.com/", "https://twitter.com/")
+        return f'<div class="emb"><blockquote class="twitter-tweet" data-theme="dark"><a href="{tw}" rel="noopener">X пост үзэх</a></blockquote></div>'
+    if re.match(r"^https://(?:www\.)?tiktok\.com/@[\w.]+/video/\d+", u):
+        vid = u.rstrip("/").split("/")[-1].split("?")[0]
+        EMBED_SCRIPTS.add('<script async src="https://www.tiktok.com/embed.js"></script>')
+        return f'<div class="emb"><blockquote class="tiktok-embed" cite="{q}" data-video-id="{e(vid)}"><a href="{q}" rel="noopener">TikTok бичлэг үзэх</a></blockquote></div>'
+    if re.match(r"^https://(?:www\.|m\.)?facebook\.com/", u):
+        import urllib.parse as up
+        src = "https://www.facebook.com/plugins/post.php?href=" + up.quote(u, safe="") + "&show_text=true&width=500"
+        if "/videos/" in u or "/reel/" in u or "watch" in u:
+            src = "https://www.facebook.com/plugins/video.php?href=" + up.quote(u, safe="") + "&show_text=false&width=560"
+        return f'<div class="emb emb-fb"><iframe src="{e(src)}" title="Facebook" loading="lazy" scrolling="no" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>'
+    return ""
+
+
 # ---------- minimal markdown ----------
 def inline(s):
     s = re.sub(r"\\([\\`*_{}\[\]()#+\-.!>])", r"\1", s)
@@ -125,6 +158,8 @@ def markdown(text):
             flush(); continue
         if quote and not s.startswith(">"):
             flush()
+        if re.fullmatch(r"https://\S+", s) and embed(s):
+            flush(); out.append(embed(s)); continue
         m = re.match(r"^(#{1,6})\s+(.*)$", s)
         if m:
             flush()
@@ -333,7 +368,7 @@ def page(title, desc, body, path, cls="", og_img=""):
 <footer><div class="wrap"><div class="fbig">{e(NAME)}</div><div class="frow"><span>{e(TAG)}</span><span><a href="{link('/rss.xml')}">RSS</a> · © {dt.datetime.now(UB).year} {e(NAME)}</span></div></div></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
 <script src="{link('/app.js')}" defer></script>
-</body></html>"""
+{"".join(sorted(EMBED_SCRIPTS))}</body></html>"""
 
 
 def empty(msg):
@@ -382,7 +417,7 @@ def article(p):
     rel = (f'<section class="sec"><div class="sech"><h2>Холбоотой</h2></div><div class="grid">{"".join(card(x) for x in more)}</div></section>') if more else ""
     return (f'<div class="wrap"><article class="story"><a class="back" href="{link("/cat/" + c[0] + "/")}">← {c[1]}</a><div class="sp">{kick(p)}'
             f'<h1>{e(p["title"])}</h1>{dek}'
-            f'<div class="by">{by}<span>{fmt_t(p["d"])}</span>{upd}</div><figure class="art">{picture(p)}</figure>{cap}'
+            f'<div class="by">{by}<span>{fmt_t(p["d"])}</span>{upd}</div>{embed(p.get("embed")) or (f'<figure class="art">{picture(p)}</figure>' + cap)}'
             f'<div class="body">{markdown(p.get("body"))}</div>'
             f'{ad("article")}<div class="share"><button class="btn" data-copy="{e(URL + "/a/" + p["id"] + "/")}">Холбоос хуулах</button>'
             f'<a class="btn" href="https://www.facebook.com/sharer/sharer.php?u={e(URL + "/a/" + p["id"] + "/")}" target="_blank" rel="noopener">Facebook-д хуваалцах</a></div>'
@@ -406,13 +441,16 @@ cname = ROOT / "CNAME"
 if cname.exists():
     shutil.copy(cname, OUT / "CNAME")
 
+EMBED_SCRIPTS.clear()
 write("/", page(NAME, TAG, home(), "/", "home"))
 for c in CATS:
     write(f"/cat/{c[0]}/", page(c[1], f"{c[1]} — {NAME}", cat_page(c), f"/cat/{c[0]}/", "home"))
 for p in posts:
+    EMBED_SCRIPTS.clear()
+    body_html = article(p)
     img = p.get("image") or ""
     og = e(URL.split(BASE)[0] + BASE + img) if img.startswith("/") else (e(img) if img.startswith("https://") else "")
-    write(f"/a/{p['id']}/", page(p["title"], p.get("dek") or plain(p.get("body")), article(p), f"/a/{p['id']}/", "read", og))
+    write(f"/a/{p['id']}/", page(p["title"], p.get("dek") or plain(p.get("body")), body_html, f"/a/{p['id']}/", "read", og))
 write("/404.html", page("Хуудас олдсонгүй", TAG, empty(f'Хуудас олдсонгүй<br><a class="btn pri" href="{link("/")}">Нүүр хуудас</a>'), "/404.html", "read"))
 
 items = "".join(

@@ -99,6 +99,11 @@ main,footer{position:relative;z-index:1}
 .ad a{display:block}
 .adl{position:absolute;top:10px;left:10px;font-size:11px;color:#fff;background:#070b1acc;padding:2px 8px;border-radius:99px}
 .body+.ad,.ad-article{margin:28px 0 0}
+.emb{margin:24px 0;display:flex;justify-content:center}
+.emb iframe{width:100%;max-width:560px;border:0;border-radius:14px;background:#000}
+.emb-yt iframe{max-width:none;aspect-ratio:16/9}
+.emb-fb iframe{height:640px;background:#fff}
+.emb blockquote{margin:0!important;max-width:540px;width:100%}
 footer{border-top:1px solid var(--line);background:#070b1ae6;padding-block:56px 32px;overflow:hidden}
 .fbig{font-family:Unbounded,sans-serif;font-weight:800;font-size:clamp(56px,16vw,220px);letter-spacing:-.06em;line-height:.85;text-transform:uppercase;color:transparent;-webkit-text-stroke:1px #ffffff40}
 .frow{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:24px;color:var(--mut);font-size:14px}

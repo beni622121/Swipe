@@ -47,6 +47,7 @@ collections:
       - {name: byline, label: Сурвалжлагч, widget: string, required: false}
       - {name: coverText, label: Нүүрний том бичиг (оноо, тоо — жишээ нь 2:3, 99, ₮4.8), widget: string, required: false, hint: "Зураггүй үед мэдээний нүүрийг автоматаар зурна."}
       - {name: coverKicker, label: Нүүрний жижиг бичиг (тэмцээн, сэдэв), widget: string, required: false}
+      - {name: embed, label: Албан ёсны пост (Instagram, Facebook, X, YouTube, TikTok холбоос), widget: string, required: false, hint: "Мэдээний дээд хэсэгт тухайн постыг шууд харуулна. Текст дотор ч мөн холбоосыг дан мөрөнд бичвэл суулгагдана."}
       - {name: image, label: Нүүр зураг, widget: image, required: false}
       - {name: imageAlt, label: Зургийн тайлбар (харагдахгүй хүмүүст), widget: string, required: false}
       - {name: imageCredit, label: Зургийн эх сурвалж, widget: string, required: false, hint: "Жишээ: Зураг: Нэр / CC BY-SA 4.0 / Wikimedia Commons"}
