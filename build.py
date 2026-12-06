@@ -16,6 +16,7 @@ UB = dt.timezone(dt.timedelta(hours=8))
 CATS = [
     ("politics", "Улс төр", "#3d7bff"),
     ("youth", "Залуучууд", "#ff4fa3"),
+    ("trading", "Арилжаа", "#c6ff3d"),
     ("economy", "Эдийн засаг", "#19c39c"),
     ("society", "Нийгэм", "#ff7a3d"),
     ("sport", "Спорт", "#ff3b30"),
@@ -227,6 +228,14 @@ def motif(kind, col, r, k):
         g += '<path d="M1040 0v90M1040 210v90M890 150h90M1100 150h90" stroke="#5ff2ff" stroke-width="4" opacity=".7"/>'
         g += "".join(f'<line x1="{r()*W:.0f}" y1="{r()*380:.0f}" x2="{r()*W+260:.0f}" y2="{r()*380-90:.0f}" stroke="#fff" stroke-opacity=".12" stroke-width="{1+r()*3:.1f}"/>' for _ in range(14))
         return g
+    if kind == "trading":
+        g, y = "", 470
+        for i in range(22):
+            o = y; y = max(160, min(640, y + (r() - .55) * 90)); hi = min(o, y) - r() * 50; lo = max(o, y) + r() * 50
+            up = y < o; cc = "#c6ff3d" if up else "#ff3b30"; x = 30 + i * 54
+            g += f'<line x1="{x+14}" y1="{hi:.0f}" x2="{x+14}" y2="{lo:.0f}" stroke="{cc}" stroke-width="3" opacity=".7"/><rect x="{x}" y="{min(o,y):.0f}" width="28" height="{max(abs(o-y),4):.0f}" fill="{cc}" opacity=".75"/>'
+        g += "".join(f'<line x1="0" y1="{120+i*110}" x2="1200" y2="{120+i*110}" stroke="#fff" stroke-opacity=".07"/>' for i in range(6))
+        return g
     if kind == "sport":
         g = "".join(f'<polygon points="{150+i*300},0 {60+i*300},{H} {260+i*300},{H}" fill="url(#{k}beam)" opacity=".5"/>' for i in range(4))
         g += f'<ellipse cx="600" cy="760" rx="700" ry="230" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="3"/><ellipse cx="600" cy="760" rx="180" ry="70" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="3"/><line x1="600" y1="530" x2="600" y2="{H}" stroke="#fff" stroke-opacity=".25" stroke-width="3"/>'
@@ -262,7 +271,7 @@ def cover(p):
     big = str(p.get("coverText") or "").strip()[:14]
     kick = str(p.get("coverKicker") or c[1]).strip()[:40]
     fs = 300 if len(big) <= 3 else max(110, int(1050 / max(len(big), 1)))
-    hues = {"youth": ("#2a0a3a", "#ff4fa3"), "sport": ("#2a0608", col), "economy": ("#03201a", col),
+    hues = {"youth": ("#2a0a3a", "#ff4fa3"), "trading": ("#0b1f06", "#7bd63a"), "sport": ("#2a0608", col), "economy": ("#03201a", col),
             "politics": ("#06143a", col), "tech": ("#140a33", col), "culture": ("#2a1a02", col), "society": ("#2a1206", col)}
     bg1, bg2 = hues.get(c[0], ("#070b1a", col))
     txt = (f'<text x="600" y="{500 if fs >= 300 else 470}" text-anchor="middle" font-family="Unbounded,Golos Text,sans-serif" font-weight="800" font-size="{fs}" '
@@ -400,10 +409,21 @@ def home():
     return hero + out + "</div>"
 
 
+TICKER = ('<div class="ticker"><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>'
+          '<script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js" async>'
+          '{"symbols":[{"proName":"BITSTAMP:BTCUSD","title":"Bitcoin"},{"proName":"BITSTAMP:ETHUSD","title":"Ethereum"},'
+          '{"proName":"FOREXCOM:SPXUSD","title":"S&P 500"},{"proName":"FOREXCOM:NSXUSD","title":"Nasdaq 100"},'
+          '{"proName":"OANDA:XAUUSD","title":"Алт"},{"proName":"TVC:USOIL","title":"Нефть"},{"proName":"FX_IDC:USDMNT","title":"USD/MNT"}],'
+          '"showSymbolLogo":true,"colorTheme":"dark","isTransparent":true,"displayMode":"adaptive","locale":"en"}</script></div></div>')
+RISK = ('<p class="risk">Энэ мэдээ нь зөвхөн мэдээлэл бөгөөд хөрөнгө оруулалтын зөвлөгөө биш. Арилжаа, ялангуяа крипто ба хөшүүрэгтэй (leverage) арилжаа '
+        'өндөр эрсдэлтэй бөгөөд хөрөнгөө бүхэлд нь алдах магадлалтай. Шийдвэр гаргахаасаа өмнө өөрөө судалж, мэргэжлийн зөвлөгөө аваарай.</p>')
+
+
 def cat_page(c):
     xs = [p for p in posts if p["cat"] == c[0]]
     grid = f'<div class="grid">{"".join(card(p) for p in xs)}</div>' if xs else '<p class="empty">Энэ ангилалд нийтлэл алга.</p>'
-    return (f'<div class="wrap" style="padding-top:48px"><section class="sec"><div class="sech"><h1 class="ch" style="color:{c[2]}">{c[1]}</h1>'
+    tk = TICKER if c[0] == "trading" else ""
+    return (f'<div class="wrap" style="padding-top:48px">{tk}<section class="sec"><div class="sech"><h1 class="ch" style="color:{c[2]}">{c[1]}</h1>'
             f'<span class="msg">{len(xs)} нийтлэл</span></div>{grid}</section></div>')
 
 
@@ -415,10 +435,11 @@ def article(p):
     dek = f'<p class="dek">{e(p["dek"])}</p>' if p.get("dek") else ""
     by = f'<span>Сурвалжлагч: <b>{e(p["byline"])}</b></span>' if p.get("byline") else ""
     rel = (f'<section class="sec"><div class="sech"><h2>Холбоотой</h2></div><div class="grid">{"".join(card(x) for x in more)}</div></section>') if more else ""
-    return (f'<div class="wrap"><article class="story"><a class="back" href="{link("/cat/" + c[0] + "/")}">← {c[1]}</a><div class="sp">{kick(p)}'
+    tk = TICKER if p["cat"] == "trading" else ""
+    return (f'<div class="wrap">{tk}<article class="story"><a class="back" href="{link("/cat/" + c[0] + "/")}">← {c[1]}</a><div class="sp">{kick(p)}'
             f'<h1>{e(p["title"])}</h1>{dek}'
             f'<div class="by">{by}<span>{fmt_t(p["d"])}</span>{upd}</div>{embed(p.get("embed")) or (f'<figure class="art">{picture(p)}</figure>' + cap)}'
-            f'<div class="body">{markdown(p.get("body"))}</div>'
+            f'<div class="body">{markdown(p.get("body"))}</div>{RISK if p["cat"] == "trading" else ""}'
             f'{ad("article")}<div class="share"><button class="btn" data-copy="{e(URL + "/a/" + p["id"] + "/")}">Холбоос хуулах</button>'
             f'<a class="btn" href="https://www.facebook.com/sharer/sharer.php?u={e(URL + "/a/" + p["id"] + "/")}" target="_blank" rel="noopener">Facebook-д хуваалцах</a></div>'
             f'</div></article>{rel}</div>')

@@ -104,6 +104,8 @@ main,footer{position:relative;z-index:1}
 .emb-yt iframe{max-width:none;aspect-ratio:16/9}
 .emb-fb iframe{height:640px;background:#fff}
 .emb blockquote{margin:0!important;max-width:540px;width:100%}
+.ticker{margin:20px 0 8px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--glass);min-height:46px}
+.risk{margin:28px 0 0;padding:14px 16px;border-radius:14px;background:#c6ff3d14;border:1px solid #c6ff3d40;color:#d8e6c0;font-size:14px;line-height:1.55}
 footer{border-top:1px solid var(--line);background:#070b1ae6;padding-block:56px 32px;overflow:hidden}
 .fbig{font-family:Unbounded,sans-serif;font-weight:800;font-size:clamp(56px,16vw,220px);letter-spacing:-.06em;line-height:.85;text-transform:uppercase;color:transparent;-webkit-text-stroke:1px #ffffff40}
 .frow{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:24px;color:var(--mut);font-size:14px}

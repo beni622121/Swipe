@@ -38,6 +38,7 @@ collections:
         options:
           - {label: Улс төр, value: politics}
           - {label: Залуучууд (e-sport, урлаг, трэнд), value: youth}
+          - {label: Арилжаа (крипто, хувьцаа, валют), value: trading}
           - {label: Эдийн засаг, value: economy}
           - {label: Нийгэм, value: society}
           - {label: Спорт, value: sport}
