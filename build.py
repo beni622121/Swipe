@@ -173,11 +173,82 @@ def art(pid, col):
             f'<circle cx="{x}" cy="{y}" r="{r}" fill="url(#{k}o)"/><circle cx="{x+r*1.9:.0f}" cy="{y+r*.6:.0f}" r="{r*.28:.0f}" fill="url(#{k}o)"/></svg>')
 
 
+# ---------- designed covers ----------
+def _rng(seed):
+    x = hsh(seed) or 1
+    def r():
+        nonlocal x
+        x = (x * 1103515245 + 12345) & 0x7FFFFFFF
+        return x / 0x7FFFFFFF
+    return r
+
+
+def motif(kind, col, r, k):
+    W, H = 1200, 750
+    if kind == "youth":
+        g = "".join(f'<line x1="{600+(i-10)*14}" y1="430" x2="{600+(i-10)*170}" y2="{H}" stroke="{col}" stroke-opacity=".55" stroke-width="2"/>' for i in range(21))
+        g += "".join(f'<line x1="0" y1="{430+i*i*4.2:.0f}" x2="{W}" y2="{430+i*i*4.2:.0f}" stroke="{col}" stroke-opacity="{.15+i*.04:.2f}" stroke-width="2"/>' for i in range(1, 12))
+        g += f'<circle cx="1040" cy="150" r="120" fill="none" stroke="#5ff2ff" stroke-width="4" opacity=".7"/><circle cx="1040" cy="150" r="70" fill="none" stroke="#5ff2ff" stroke-width="2" opacity=".5"/>'
+        g += '<path d="M1040 0v90M1040 210v90M890 150h90M1100 150h90" stroke="#5ff2ff" stroke-width="4" opacity=".7"/>'
+        g += "".join(f'<line x1="{r()*W:.0f}" y1="{r()*380:.0f}" x2="{r()*W+260:.0f}" y2="{r()*380-90:.0f}" stroke="#fff" stroke-opacity=".12" stroke-width="{1+r()*3:.1f}"/>' for _ in range(14))
+        return g
+    if kind == "sport":
+        g = "".join(f'<polygon points="{150+i*300},0 {60+i*300},{H} {260+i*300},{H}" fill="url(#{k}beam)" opacity=".5"/>' for i in range(4))
+        g += f'<ellipse cx="600" cy="760" rx="700" ry="230" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="3"/><ellipse cx="600" cy="760" rx="180" ry="70" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="3"/><line x1="600" y1="530" x2="600" y2="{H}" stroke="#fff" stroke-opacity=".25" stroke-width="3"/>'
+        return g
+    if kind == "economy":
+        pts, y = [], 560
+        for i in range(13):
+            y = max(120, min(640, y - (r() * 90 - 30)))
+            pts.append(f"{i*100},{y:.0f}")
+        g = "".join(f'<rect x="{40+i*100}" y="{H-60-r()*260:.0f}" width="50" height="400" fill="#fff" opacity=".07"/>' for i in range(12))
+        g += f'<polyline points="{" ".join(pts)}" fill="none" stroke="{col}" stroke-width="7" stroke-linejoin="round" filter="url(#{k}glow)"/>'
+        return g
+    if kind == "politics":
+        g = "".join(f'<rect x="{80+i*110}" y="330" width="46" height="300" fill="#fff" opacity=".1"/>' for i in range(10))
+        g += '<polygon points="40,330 600,170 1160,330" fill="#fff" opacity=".08"/><rect x="20" y="630" width="1160" height="30" fill="#fff" opacity=".1"/>'
+        return g
+    if kind == "tech":
+        g = ""
+        for _ in range(16):
+            x, y = r() * W, r() * H
+            x2 = x + (r() - .5) * 500
+            g += f'<path d="M{x:.0f} {y:.0f}H{x2:.0f}V{y+(r()-.5)*300:.0f}" fill="none" stroke="{col}" stroke-opacity=".5" stroke-width="3"/><circle cx="{x:.0f}" cy="{y:.0f}" r="7" fill="{col}"/>'
+        return g
+    if kind == "culture":
+        return "".join(f'<rect x="{900-i*46}" y="{220-i*46}" width="{i*92}" height="{i*92}" transform="rotate(45 900 220)" fill="none" stroke="{col}" stroke-opacity="{.55-i*.05:.2f}" stroke-width="3"/>' for i in range(1, 10))
+    g = "".join(f'<rect x="{i*80}" y="{H-120-r()*300:.0f}" width="72" height="600" fill="#fff" opacity="{.05+r()*.07:.2f}"/>' for i in range(16))
+    g += "".join(f'<rect x="{r()*W:.0f}" y="{350+r()*380:.0f}" width="10" height="14" fill="#ffd27a" opacity=".55"/>' for _ in range(40))
+    return g
+
+
+def cover(p):
+    c = cat(p.get("cat")); col = c[2]; k = f"c{hsh(p['id'])}"; r = _rng(p["id"])
+    big = str(p.get("coverText") or "").strip()[:14]
+    kick = str(p.get("coverKicker") or c[1]).strip()[:40]
+    fs = 300 if len(big) <= 3 else max(110, int(1050 / max(len(big), 1)))
+    hues = {"youth": ("#2a0a3a", "#ff4fa3"), "sport": ("#2a0608", col), "economy": ("#03201a", col),
+            "politics": ("#06143a", col), "tech": ("#140a33", col), "culture": ("#2a1a02", col), "society": ("#2a1206", col)}
+    bg1, bg2 = hues.get(c[0], ("#070b1a", col))
+    txt = (f'<text x="600" y="{500 if fs >= 300 else 470}" text-anchor="middle" font-family="Unbounded,Golos Text,sans-serif" font-weight="800" font-size="{fs}" '
+           f'fill="#fff" letter-spacing="-6" filter="url(#{k}glow)">{e(big)}</text>') if big else ""
+    return (f'<svg viewBox="0 0 1200 750" preserveAspectRatio="xMidYMid slice" role="img" aria-label="{e(p.get("title"))}"><defs>'
+            f'<linearGradient id="{k}bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#070b1a"/><stop offset=".55" stop-color="{bg1}"/><stop offset="1" stop-color="{bg2}" stop-opacity=".9"/></linearGradient>'
+            f'<radialGradient id="{k}sun" cx=".75" cy=".25" r=".6"><stop offset="0" stop-color="{bg2}" stop-opacity=".55"/><stop offset="1" stop-color="{bg2}" stop-opacity="0"/></radialGradient>'
+            f'<linearGradient id="{k}beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+            f'<filter id="{k}glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+            f'<filter id="{k}n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0"/></filter></defs>'
+            f'<rect width="1200" height="750" fill="url(#{k}bg)"/><rect width="1200" height="750" fill="url(#{k}sun)"/>{motif(c[0], col, r, k)}'
+            f'<rect width="1200" height="750" filter="url(#{k}n)"/>'
+            f'<text x="600" y="{170 if big else 390}" text-anchor="middle" font-family="Unbounded,Golos Text,sans-serif" font-weight="700" font-size="{40 if big else 64}" fill="{col if c[0] != "youth" else "#5ff2ff"}" letter-spacing="4">{e(kick.upper())}</text>'
+            f'{txt}<rect x="0" y="736" width="1200" height="14" fill="{col}"/></svg>')
+
+
 def picture(p):
     u = safe_url(p.get("image") or "")
     if u:
         return f'<img src="{u}" alt="{e(p.get("imageAlt") or "")}" loading="lazy" referrerpolicy="no-referrer">'
-    return art(p["id"], cat(p.get("cat"))[2])
+    return cover(p)
 
 
 # ---------- load posts ----------
