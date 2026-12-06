@@ -68,7 +68,7 @@ collections:
         fields:
           - {name: name, label: Сайтын нэр, widget: string}
           - {name: tagline, label: Уриа, widget: string}
-          - {name: ga4, label: Google Analytics ID (G-XXXXXXX), widget: string, required: false}
+          - {name: ga4, label: Google tag ID (G-… эсвэл GTM-…), widget: string, required: false}
           - {name: goatcounter, label: GoatCounter нэр, widget: string, required: false}
       - name: ads
         label: Сурталчилгаа

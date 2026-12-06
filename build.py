@@ -336,9 +336,10 @@ def ad(slot):
 
 def analytics():
     out = ""
-    if re.fullmatch(r"G-[A-Z0-9]{4,20}", GA4):
+    if re.fullmatch(r"(G|GT|GTM)-[A-Z0-9]{4,20}", GA4):
+        cfg = f"gtag('config','{GA4}');" if GA4.startswith("G-") else ""
         out += (f'<script async src="https://www.googletagmanager.com/gtag/js?id={GA4}"></script>'
-                f"<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','{GA4}');</script>")
+                f"<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());{cfg}</script>")
     if re.fullmatch(r"[a-z0-9-]{2,40}", GOAT):
         out += f'<script data-goatcounter="https://{GOAT}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'
     return out
