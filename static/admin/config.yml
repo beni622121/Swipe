@@ -10,6 +10,7 @@ backend:
     uploadMedia: "Зураг: {{path}}"
     deleteMedia: "Зураг устгав: {{path}}"
 
+site_url: https://swipe.mn
 media_folder: static/uploads
 public_folder: /uploads
 
