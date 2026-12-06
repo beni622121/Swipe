@@ -1,0 +1,56 @@
+name: Арилжааны мэдээ (Gemini)
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # every hour
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: markets
+  cancel-in-progress: false
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    outputs:
+      made: ${{ steps.run.outputs.made }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: run
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          made=$(python scripts/markets.py || echo 0)
+          echo "made=${made:-0}" >> "$GITHUB_OUTPUT"
+          python build.py >/dev/null
+      - if: steps.run.outputs.made != '0'
+        run: |
+          git config user.name "Swipe редакц"
+          git config user.email "noreply@anthropic.com"
+          git add content/posts content/state
+          git commit -m "Арилжааны мэдээ $(TZ=Asia/Ulaanbaatar date '+%Y-%m-%d %H:%M')" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
+      - if: steps.run.outputs.made == '0'
+        run: |
+          git add content/state || true
+          if ! git diff --cached --quiet; then
+            git config user.name "Swipe редакц"; git config user.email "noreply@anthropic.com"
+            git commit -m "markets state" && (git pull --rebase -q && git push || true)
+          fi
+
+  deploy:
+    needs: write
+    if: needs.write.outputs.made != '0'
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
