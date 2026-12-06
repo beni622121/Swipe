@@ -113,3 +113,47 @@ footer{border-top:1px solid var(--line);background:#070b1ae6;padding-block:56px 
 .frow a{text-decoration:underline}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js .rv{opacity:1;transform:none}}
+
+/* ---------- Weather ---------- */
+.wxs{margin-bottom:72px}
+.wx{display:grid;gap:14px}
+.wxbig{position:relative;min-height:360px;border-radius:28px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,#0b1a3a,#16345f);transition:background 1s}
+.wxbig canvas,.wxsky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.wxin{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;padding:clamp(20px,3.5vw,40px);min-height:360px;align-items:end}
+.wxplace{font-family:Unbounded,sans-serif;font-weight:700;font-size:clamp(20px,2.6vw,30px);display:flex;align-items:center;gap:10px}
+.wxplace small{font-family:"Golos Text",sans-serif;font-weight:500;font-size:13px;opacity:.75;padding:3px 10px;border-radius:99px;background:#ffffff1f}
+.wxtemp{font-family:Unbounded,sans-serif;font-weight:800;font-size:clamp(72px,12vw,150px);line-height:.9;letter-spacing:-.06em;margin:10px 0 6px;text-shadow:0 8px 40px #0006}
+.wxcond{font-size:20px;font-weight:600}
+.wxmeta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:15px;opacity:.9}
+.wxicon{position:absolute;right:clamp(10px,4vw,48px);top:clamp(10px,3vw,30px);width:clamp(120px,18vw,190px);height:auto;z-index:1;filter:drop-shadow(0 10px 30px #0005)}
+.wxdays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-self:end}
+.wxday{background:#ffffff1c;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #ffffff26;border-radius:18px;padding:12px 10px;text-align:center}
+.wxday b{display:block;font-size:13px;font-weight:600;opacity:.85}
+.wxday svg{width:44px;height:44px;margin:4px auto;display:block}
+.wxday span{font-family:Unbounded,sans-serif;font-size:15px;font-weight:700}
+.wxday span i{font-style:normal;opacity:.6;font-weight:500}
+.wxrail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;scrollbar-width:thin}
+.wxc{flex:0 0 130px;scroll-snap-align:start;border:1px solid #ffffff22;border-radius:20px;padding:12px 12px 14px;cursor:pointer;color:#fff;text-align:left;font:inherit;position:relative;overflow:hidden;transition:transform .25s,box-shadow .25s;background:var(--g)}
+.wxc:hover,.wxc.on{transform:translateY(-4px);box-shadow:0 10px 30px -8px var(--c)}
+.wxc.on{outline:2px solid #fff;outline-offset:-2px}
+.wxc b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxc small{display:block;font-size:11px;opacity:.75}
+.wxc svg{width:42px;height:42px;margin:6px 0 2px}
+.wxc strong{font-family:Unbounded,sans-serif;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.wxload{opacity:.8}
+.wxsrc{font-size:12px;color:var(--mut);margin:8px 2px 0}.wxsrc a{text-decoration:underline}
+@media(max-width:700px){.wxin{grid-template-columns:minmax(0,1fr)}.wxicon{width:110px}}
+/* animated icon parts */
+.ic-sun .rays{transform-origin:50px 50px;animation:spin 18s linear infinite}
+.ic-sun .core{animation:pulse 3s ease-in-out infinite;transform-origin:50px 50px}
+.ic-cloud{animation:drift 6s ease-in-out infinite}
+.ic-drop{animation:fall 1s linear infinite}
+.ic-flake{animation:flake 2.4s linear infinite}
+.ic-bolt{animation:flash 2.6s infinite}
+.ic-moon{animation:pulse 5s ease-in-out infinite;transform-origin:50px 50px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.06)}}
+@keyframes drift{50%{transform:translateX(5px)}}
+@keyframes fall{from{transform:translateY(-6px);opacity:0}30%{opacity:1}to{transform:translateY(14px);opacity:0}}
+@keyframes flake{from{transform:translateY(-4px) rotate(0);opacity:0}25%{opacity:1}to{transform:translateY(16px) rotate(180deg);opacity:0}}
+@keyframes flash{0%,88%,100%{opacity:.25}90%,94%{opacity:1}}

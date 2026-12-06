@@ -385,15 +385,23 @@ def empty(msg):
     return f'<div class="wrap"><div class="empty"><h2>{msg}</h2></div></div>'
 
 
+WX = ('<section class="wrap wxs rv" aria-label="Цаг агаар"><div class="sech"><h2>Цаг агаар</h2>'
+      '<span class="msg" id="wxt">21 аймаг, нийслэл · шууд</span></div>'
+      '<div class="wx" id="wx"><div class="wxbig" id="wxbig"><div class="wxsky" id="wxsky"></div>'
+      '<div class="wxin"><p class="wxload">Цаг агаарыг ачаалж байна…</p></div></div>'
+      '<div class="wxrail" id="wxrail"></div></div>'
+      '<p class="wxsrc">Мэдээлэл: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a></p></section>')
+
+
 def home():
     word = "".join(f'<span style="animation-delay:{i*60}ms">{e(ch)}</span>' for i, ch in enumerate(NAME))
     hero = (f'<section class="wrap hero"><h1 aria-label="{e(NAME)}">{word}</h1><div class="hrow"><p>{e(TAG)}</p>'
             f'<span class="hint"><b></b>Гүйлгэж үзээрэй</span></div></section>')
     if not posts:
-        return hero + empty("Одоогоор нийтлэл алга")
+        return hero + WX + empty("Одоогоор нийтлэл алга")
     lead = next((p for p in posts[:12] if p.get("featured")), posts[0])
     rest = [p for p in posts if p is not lead]
-    out = (f'<div class="wrap"><a class="lead rv" href="{link("/a/" + lead["id"] + "/")}"><div class="art">{picture(lead)}</div>'
+    out = WX + (f'<div class="wrap"><a class="lead rv" href="{link("/a/" + lead["id"] + "/")}"><div class="art">{picture(lead)}</div>'
            f'<div class="tx">{kick(lead)}<h2>{e(lead["title"])}</h2><p class="dek">{e(lead.get("dek") or plain(lead.get("body")))}</p><span class="more">Унших</span></div></a>')
     if rest:
         out += ('<section class="sec rv"><div class="sech"><h2>Шинэ</h2><div class="ctl"><button data-rail="-1" aria-label="Өмнөх">←</button>'
