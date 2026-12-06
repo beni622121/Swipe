@@ -1,0 +1,26 @@
+{
+  "home_top": {
+    "active": false,
+    "advertiser": "",
+    "image": "",
+    "link": "",
+    "alt": "",
+    "until": ""
+  },
+  "home_middle": {
+    "active": false,
+    "advertiser": "",
+    "image": "",
+    "link": "",
+    "alt": "",
+    "until": ""
+  },
+  "article": {
+    "active": false,
+    "advertiser": "",
+    "image": "",
+    "link": "",
+    "alt": "",
+    "until": ""
+  }
+}

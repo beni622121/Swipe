@@ -47,6 +47,7 @@ collections:
       - {name: image, label: Нүүр зураг, widget: image, required: false}
       - {name: imageAlt, label: Зургийн тайлбар (харагдахгүй хүмүүст), widget: string, required: false}
       - {name: imageCredit, label: Зургийн эх сурвалж, widget: string, required: false, hint: "Жишээ: Зураг: Нэр / CC BY-SA 4.0 / Wikimedia Commons"}
+      - {name: sponsored, label: Ивээн тэтгэсэн нийтлэл (төлбөртэй), widget: boolean, default: false, required: false, hint: "Төлбөртэй нийтлэлд заавал асаана. «Ивээн тэтгэсэн» шошго харагдана."}
       - {name: featured, label: Нүүрэнд онцлох, widget: boolean, default: false, required: false}
       - {name: draft, label: Ноорог (сайтад гаргахгүй), widget: boolean, default: false, required: false}
       - {name: body, label: Мэдээний текст, widget: markdown}
@@ -61,3 +62,22 @@ collections:
         fields:
           - {name: name, label: Сайтын нэр, widget: string}
           - {name: tagline, label: Уриа, widget: string}
+          - {name: ga4, label: Google Analytics ID (G-XXXXXXX), widget: string, required: false}
+          - {name: goatcounter, label: GoatCounter нэр, widget: string, required: false}
+      - name: ads
+        label: Сурталчилгаа
+        file: content/ads.json
+        format: json
+        fields:
+          - name: home_top
+            label: Нүүр — онцлох мэдээний доор
+            widget: object
+            fields: &adfields
+              - {name: active, label: Идэвхтэй, widget: boolean, default: false}
+              - {name: advertiser, label: Зар өгөгч, widget: string, required: false}
+              - {name: image, label: Зарын зураг (өргөн, жишээ нь 1200×300), widget: image, required: false}
+              - {name: link, label: Холбоос (https://...), widget: string, required: false}
+              - {name: alt, label: Зургийн тайлбар, widget: string, required: false}
+              - {name: until, label: Дуусах огноо, widget: datetime, required: false}
+          - {name: home_middle, label: Нүүр — дунд хэсэг, widget: object, fields: *adfields}
+          - {name: article, label: Мэдээ бүрийн доор, widget: object, fields: *adfields}

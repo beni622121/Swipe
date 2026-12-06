@@ -45,6 +45,9 @@ def load_json(p, default):
 SET = load_json(ROOT / "content/settings.json", {})
 NAME = SET.get("name") or "Swipe"
 TAG = SET.get("tagline") or "Мэдээг шинэ өнцгөөс"
+GA4 = str(SET.get("ga4") or "").strip()
+GOAT = str(SET.get("goatcounter") or "").strip()
+ADS = load_json(ROOT / "content/ads.json", {}) or {}
 
 
 def parse_date(s):
@@ -197,9 +200,38 @@ posts.sort(key=lambda p: p["d"], reverse=True)
 
 
 # ---------- templates ----------
+def ad(slot):
+    """Render an ad slot from content/ads.json if it is switched on and not expired."""
+    a = ADS.get(slot) or {}
+    if not a.get("active") or not a.get("image"):
+        return ""
+    until = parse_date(a.get("until")) if a.get("until") else None
+    if until and until < dt.datetime.now(UB):
+        return ""
+    img = safe_url(a["image"])
+    href = safe_url(a.get("link") or "")
+    if not img:
+        return ""
+    inner = f'<img src="{img}" alt="{e(a.get("alt") or a.get("advertiser") or "Сурталчилгаа")}" loading="lazy">'
+    if href:
+        inner = f'<a href="{href}" target="_blank" rel="sponsored noopener">{inner}</a>'
+    return f'<aside class="ad ad-{e(slot)} rv"><span class="adl">Сурталчилгаа</span>{inner}</aside>'
+
+
+def analytics():
+    out = ""
+    if re.fullmatch(r"G-[A-Z0-9]{4,20}", GA4):
+        out += (f'<script async src="https://www.googletagmanager.com/gtag/js?id={GA4}"></script>'
+                f"<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','{GA4}');</script>")
+    if re.fullmatch(r"[a-z0-9-]{2,40}", GOAT):
+        out += f'<script data-goatcounter="https://{GOAT}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'
+    return out
+
+
 def kick(p):
     c = cat(p["cat"])
-    return f'<div class="kick" style="--c:{c[2]}">{e(c[1])}<time datetime="{p["d"].isoformat()}">{fmt(p["d"])}</time></div>'
+    sp = '<span class="spon">Ивээн тэтгэсэн</span>' if p.get("sponsored") else ""
+    return f'<div class="kick" style="--c:{c[2]}">{e(c[1])}<time datetime="{p["d"].isoformat()}">{fmt(p["d"])}</time>{sp}</div>'
 
 
 def card(p):
@@ -222,7 +254,7 @@ def page(title, desc, body, path, cls="", og_img=""):
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{link('/style.css')}">
-</head><body class="{cls}">
+{analytics()}</head><body class="{cls}">
 <canvas id="gl" aria-hidden="true"></canvas><div class="bgfx"></div>
 <header class="top"><div class="wrap topi"><a class="logo" href="{link('/')}"><i></i><span>{e(NAME)}</span></a><nav class="nav">{nav}</nav></div></header>
 <main>{body}</main>
@@ -250,7 +282,10 @@ def home():
         out += ('<section class="sec rv"><div class="sech"><h2>Шинэ</h2><div class="ctl"><button data-rail="-1" aria-label="Өмнөх">←</button>'
                 '<button data-rail="1" aria-label="Дараах">→</button></div></div><div class="rail" id="rail" tabindex="0">'
                 + "".join(card(p) for p in rest[:12]) + "</div></section>")
-    for c in CATS:
+    out += ad("home_top")
+    for i, c in enumerate(CATS):
+        if i == 3:
+            out += ad("home_middle")
         xs = [p for p in rest if p["cat"] == c[0]][:3]
         if xs:
             out += (f'<section class="sec rv"><div class="sech"><h2 style="color:{c[2]}">{c[1]}</h2><a href="{link("/cat/" + c[0] + "/")}">Бүгдийг үзэх →</a></div>'
@@ -277,7 +312,7 @@ def article(p):
             f'<h1>{e(p["title"])}</h1>{dek}'
             f'<div class="by">{by}<span>{fmt_t(p["d"])}</span>{upd}</div><figure class="art">{picture(p)}</figure>{cap}'
             f'<div class="body">{markdown(p.get("body"))}</div>'
-            f'<div class="share"><button class="btn" data-copy="{e(URL + "/a/" + p["id"] + "/")}">Холбоос хуулах</button>'
+            f'{ad("article")}<div class="share"><button class="btn" data-copy="{e(URL + "/a/" + p["id"] + "/")}">Холбоос хуулах</button>'
             f'<a class="btn" href="https://www.facebook.com/sharer/sharer.php?u={e(URL + "/a/" + p["id"] + "/")}" target="_blank" rel="noopener">Facebook-д хуваалцах</a></div>'
             f'</div></article>{rel}</div>')
 

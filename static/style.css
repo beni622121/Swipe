@@ -93,6 +93,12 @@ main,footer{position:relative;z-index:1}
 .btn:hover{border-color:#ffffff55}
 .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 
+.spon{font-size:11px;font-weight:700;color:#070b1a;background:#ffb020;padding:2px 8px;border-radius:99px}
+.ad{position:relative;margin:0 0 72px;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--panel)}
+.ad img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover}
+.ad a{display:block}
+.adl{position:absolute;top:10px;left:10px;font-size:11px;color:#fff;background:#070b1acc;padding:2px 8px;border-radius:99px}
+.body+.ad,.ad-article{margin:28px 0 0}
 footer{border-top:1px solid var(--line);background:#070b1ae6;padding-block:56px 32px;overflow:hidden}
 .fbig{font-family:Unbounded,sans-serif;font-weight:800;font-size:clamp(56px,16vw,220px);letter-spacing:-.06em;line-height:.85;text-transform:uppercase;color:transparent;-webkit-text-stroke:1px #ffffff40}
 .frow{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:24px;color:var(--mut);font-size:14px}
