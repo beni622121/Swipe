@@ -157,3 +157,7 @@ footer{border-top:1px solid var(--line);background:#070b1ae6;padding-block:56px 
 @keyframes fall{from{transform:translateY(-6px);opacity:0}30%{opacity:1}to{transform:translateY(14px);opacity:0}}
 @keyframes flake{from{transform:translateY(-4px) rotate(0);opacity:0}25%{opacity:1}to{transform:translateY(16px) rotate(180deg);opacity:0}}
 @keyframes flash{0%,88%,100%{opacity:.25}90%,94%{opacity:1}}
+
+/* TradingView iframes: match the iframe colour scheme so the dark page shows through (no white box) */
+.tradingview-widget-container iframe{color-scheme:normal;background:transparent}
+.ticker,.live .tradingview-widget-container{background:#0c1330}
