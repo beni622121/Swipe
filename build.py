@@ -415,6 +415,10 @@ TICKER = ('<div class="ticker"><div class="tradingview-widget-container"><div cl
           '{"proName":"FOREXCOM:SPXUSD","title":"S&P 500"},{"proName":"FOREXCOM:NSXUSD","title":"Nasdaq 100"},'
           '{"proName":"OANDA:XAUUSD","title":"Алт"},{"proName":"TVC:USOIL","title":"Нефть"},{"proName":"FX_IDC:USDMNT","title":"USD/MNT"}],'
           '"showSymbolLogo":true,"colorTheme":"dark","isTransparent":true,"displayMode":"adaptive","locale":"en"}</script></div></div>')
+LIVE = ('<section class="sec live"><div class="sech"><h2>Шууд урсгал</h2><span class="msg">Дэлхийн зах зээлийн мэдээ секунд тутам (англиар)</span></div>'
+        '<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>'
+        '<script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-timeline.js" async>'
+        '{"feedMode":"all_symbols","isTransparent":true,"displayMode":"regular","width":"100%","height":560,"colorTheme":"dark","locale":"en"}</script></div></section>')
 RISK = ('<p class="risk">Энэ мэдээ нь зөвхөн мэдээлэл бөгөөд хөрөнгө оруулалтын зөвлөгөө биш. Арилжаа, ялангуяа крипто ба хөшүүрэгтэй (leverage) арилжаа '
         'өндөр эрсдэлтэй бөгөөд хөрөнгөө бүхэлд нь алдах магадлалтай. Шийдвэр гаргахаасаа өмнө өөрөө судалж, мэргэжлийн зөвлөгөө аваарай.</p>')
 
@@ -423,7 +427,8 @@ def cat_page(c):
     xs = [p for p in posts if p["cat"] == c[0]]
     grid = f'<div class="grid">{"".join(card(p) for p in xs)}</div>' if xs else '<p class="empty">Энэ ангилалд нийтлэл алга.</p>'
     tk = TICKER if c[0] == "trading" else ""
-    return (f'<div class="wrap" style="padding-top:48px">{tk}<section class="sec"><div class="sech"><h1 class="ch" style="color:{c[2]}">{c[1]}</h1>'
+    lv = LIVE if c[0] == "trading" else ""
+    return (f'<div class="wrap" style="padding-top:48px">{tk}{lv}<section class="sec"><div class="sech"><h1 class="ch" style="color:{c[2]}">{c[1]}</h1>'
             f'<span class="msg">{len(xs)} нийтлэл</span></div>{grid}</section></div>')
 
 
