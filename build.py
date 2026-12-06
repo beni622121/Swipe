@@ -15,6 +15,7 @@ UB = dt.timezone(dt.timedelta(hours=8))
 
 CATS = [
     ("politics", "Улс төр", "#3d7bff"),
+    ("youth", "Залуучууд", "#ff4fa3"),
     ("economy", "Эдийн засаг", "#19c39c"),
     ("society", "Нийгэм", "#ff7a3d"),
     ("sport", "Спорт", "#ff3b30"),

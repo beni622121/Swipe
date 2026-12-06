@@ -37,6 +37,7 @@ collections:
         default: society
         options:
           - {label: Улс төр, value: politics}
+          - {label: Залуучууд (e-sport, урлаг, трэнд), value: youth}
           - {label: Эдийн засаг, value: economy}
           - {label: Нийгэм, value: society}
           - {label: Спорт, value: sport}
