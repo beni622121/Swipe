@@ -95,10 +95,15 @@ def models():
         return ["gemini-flash-latest"]
     names = [m["name"].split("/", 1)[1] for m in data.get("models", [])
              if "generateContent" in m.get("supportedGenerationMethods", [])]
-    pref = [n for n in names if "flash" in n and "lite" not in n and "preview" not in n and "image" not in n and "tts" not in n]
-    pref.sort(reverse=True)
-    rest = [n for n in names if "flash" in n and n not in pref]
-    return (["gemini-flash-latest"] if "gemini-flash-latest" in names else []) + pref + rest or ["gemini-flash-latest"]
+    bad = ("image", "tts", "audio", "live", "embedding", "omni")
+    lite = sorted([n for n in names if "flash-lite" in n and not any(b in n for b in bad)], reverse=True)
+    flash = sorted([n for n in names if "flash" in n and "lite" not in n and "preview" not in n and not any(b in n for b in bad)], reverse=True)
+    first = [n for n in ("gemini-flash-lite-latest", "gemini-flash-latest") if n in names]
+    out = []
+    for n in first + lite + flash:
+        if n not in out:
+            out.append(n)
+    return out or ["gemini-flash-latest"]
 
 
 PROMPT = """Чи Монгол хэл дээрх "Swipe" мэдээний сайтын зах зээлийн сэтгүүлч. Доорх англи мэдээний гарчиг, хураангуйг үндэслэн залуу арилжаачдад зориулсан БОГИНО, ӨӨРИЙН ҮГЭЭР бичсэн монгол мэдээ бич.
@@ -121,6 +126,8 @@ PROMPT = """Чи Монгол хэл дээрх "Swipe" мэдээний сай�
 {recent}
 """
 
+DEAD = set()
+
 SCHEMA = {
     "type": "OBJECT",
     "properties": {
@@ -139,18 +146,28 @@ def write_article(it, recent, model_list):
     when = it["date"].astimezone(UB).strftime("%Y-%m-%d %H:%M")
     prompt = PROMPT.format(when=when, source=it["source"], title=it["title"], summary=it["summary"] or "(хураангуй алга)",
                            recent="\n".join("- " + t for t in recent[:20]) or "- (алга)")
-    body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                       "generationConfig": {"temperature": 0.4, "responseMimeType": "application/json", "responseSchema": SCHEMA}}).encode()
-    for m in model_list[:2]:
+    def payload(think):
+        gc = {"temperature": 0.4, "responseMimeType": "application/json", "responseSchema": SCHEMA}
+        if think:
+            gc["thinkingConfig"] = {"thinkingBudget": 0}
+        return json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": gc}).encode()
+    for m in [x for x in model_list if x not in DEAD][:3]:
+      for think in (True, False):
         try:
-            res = json.loads(get(f"{API}/models/{m}:generateContent", data=body,
-                                 headers={"Content-Type": "application/json", "x-goog-api-key": KEY}, timeout=60))
+            res = json.loads(get(f"{API}/models/{m}:generateContent", data=payload(think),
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": KEY}, timeout=120))
             text = res["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(text), m
         except urllib.error.HTTPError as ex:
-            log(f"model {m} HTTP {ex.code}: {ex.read()[:300]!r}")
+            log(f"model {m} HTTP {ex.code}: {ex.read()[:200]!r}")
+            if ex.code == 400 and think:
+                continue  # retry without thinkingConfig
+            if ex.code in (429, 404, 403):
+                DEAD.add(m)
+            break
         except Exception as ex:
             log(f"model {m} failed: {str(ex)[:200]}")
+            break
     return None, None
 
 
