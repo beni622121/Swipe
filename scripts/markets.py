@@ -14,7 +14,7 @@ POSTS = ROOT / "content/posts"
 STATE = ROOT / "content/state/markets_seen.json"
 UB = dt.timezone(dt.timedelta(hours=8))
 MAX_POSTS = int(os.environ.get("MAX_POSTS", "2"))
-WINDOW_H = float(os.environ.get("WINDOW_HOURS", "3"))
+WINDOW_H = float(os.environ.get("WINDOW_HOURS") or "6")
 KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 API = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -24,7 +24,8 @@ FEEDS = [
     ("CNBC", "https://www.cnbc.com/id/10000664/device/rss/rss.html"),
     ("CNBC", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
     ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
-    ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
+    ("Decrypt", "https://decrypt.co/feed"),
+    ("Investing.com", "https://www.investing.com/rss/news_25.rss"),
 ]
 KEYWORDS = ["bitcoin", "btc", "ether", "crypto", "stablecoin", "etf", "fed", "rate", "inflation", "cpi", "jobs",
             "s&p", "nasdaq", "dow", "stocks", "shares", "earnings", "gold", "oil", "dollar", "yuan", "treasury",
