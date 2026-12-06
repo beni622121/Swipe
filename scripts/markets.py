@@ -152,7 +152,7 @@ def write_article(it, recent, model_list):
             gc["thinkingConfig"] = {"thinkingBudget": 0}
         return json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": gc}).encode()
     for m in [x for x in model_list if x not in DEAD][:3]:
-      for think in (True, False):
+      for think in ((False,) if "lite" in m else (True, False)):
         try:
             res = json.loads(get(f"{API}/models/{m}:generateContent", data=payload(think),
                                  headers={"Content-Type": "application/json", "x-goog-api-key": KEY}, timeout=120))

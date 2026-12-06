@@ -43,13 +43,13 @@ jobs:
           git config user.email "noreply@anthropic.com"
           git add content/posts content/state
           git commit -m "Арилжааны мэдээ $(TZ=Asia/Ulaanbaatar date '+%Y-%m-%d %H:%M')" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
+          for i in 1 2 3; do git pull --rebase -X theirs -q && git push && break; sleep 5; done
       - if: steps.run.outputs.made == '0'
         run: |
           git add content/state || true
           if ! git diff --cached --quiet; then
             git config user.name "Swipe редакц"; git config user.email "noreply@anthropic.com"
-            git commit -m "markets state" && (git pull --rebase -q && git push || true)
+            git commit -m "markets state" && (git pull --rebase -X theirs -q && git push || true)
           fi
 
   deploy:
