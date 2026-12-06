@@ -21,6 +21,7 @@ concurrency:
 jobs:
   write:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       made: ${{ steps.run.outputs.made }}
     steps:
@@ -33,7 +34,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           WINDOW_HOURS: ${{ inputs.window_hours }}
         run: |
-          made=$(python scripts/markets.py || echo 0)
+          made=$(python -u scripts/markets.py || echo 0)
           echo "made=${made:-0}" >> "$GITHUB_OUTPUT"
           python build.py >/dev/null
       - if: steps.run.outputs.made != '0'

@@ -7,6 +7,7 @@ from each item's headline and summary, and saves them to content/posts/.
 Standard library only. Needs the GEMINI_API_KEY environment variable.
 """
 import datetime as dt, email.utils, html, json, os, pathlib, re, sys, urllib.request
+import urllib.error
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -33,7 +34,7 @@ KEYWORDS = ["bitcoin", "btc", "ether", "crypto", "stablecoin", "etf", "fed", "ra
 
 
 def log(*a):
-    print(*a, file=sys.stderr)
+    print(*a, file=sys.stderr, flush=True)
 
 
 def get(url, data=None, headers=None, timeout=30):
@@ -140,12 +141,14 @@ def write_article(it, recent, model_list):
                            recent="\n".join("- " + t for t in recent[:20]) or "- (алга)")
     body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                        "generationConfig": {"temperature": 0.4, "responseMimeType": "application/json", "responseSchema": SCHEMA}}).encode()
-    for m in model_list[:4]:
+    for m in model_list[:2]:
         try:
             res = json.loads(get(f"{API}/models/{m}:generateContent", data=body,
-                                 headers={"Content-Type": "application/json", "x-goog-api-key": KEY}, timeout=90))
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": KEY}, timeout=60))
             text = res["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(text), m
+        except urllib.error.HTTPError as ex:
+            log(f"model {m} HTTP {ex.code}: {ex.read()[:300]!r}")
         except Exception as ex:
             log(f"model {m} failed: {str(ex)[:200]}")
     return None, None
@@ -188,13 +191,22 @@ def main():
     if not items:
         return 0
     model_list = models()
-    made = 0
+    log("models:", model_list[:3])
+    made, fails, tries = 0, 0, 0
     stamp = dt.datetime.now(UB)
     for it in items:
         if made >= MAX_POSTS:
             break
+        if fails >= 3 or tries >= 6:
+            log("stopping: too many failures or attempts")
+            break
+        tries += 1
         seen.add(it["link"])
         art, model = write_article(it, recent, model_list)
+        if art is None:
+            fails += 1
+            seen.discard(it["link"])
+            continue
         if not valid(art):
             log("skipped:", it["title"][:80])
             continue
