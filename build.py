@@ -172,7 +172,7 @@ def art(pid, col):
 def picture(p):
     u = safe_url(p.get("image") or "")
     if u:
-        return f'<img src="{u}" alt="" loading="lazy">'
+        return f'<img src="{u}" alt="{e(p.get("imageAlt") or "")}" loading="lazy" referrerpolicy="no-referrer">'
     return art(p["id"], cat(p.get("cat"))[2])
 
 
@@ -269,12 +269,13 @@ def article(p):
     c = cat(p["cat"])
     more = [x for x in posts if x["cat"] == p["cat"] and x is not p][:3]
     upd = f'<span>Шинэчилсэн: {fmt_t(p["u"])}</span>' if p["u"] and p["u"] - p["d"] > dt.timedelta(minutes=1) else ""
+    cap = f'<p class="cap">{inline(p["imageCredit"])}</p>' if p.get("image") and p.get("imageCredit") else ""
     dek = f'<p class="dek">{e(p["dek"])}</p>' if p.get("dek") else ""
     by = f'<span>Сурвалжлагч: <b>{e(p["byline"])}</b></span>' if p.get("byline") else ""
     rel = (f'<section class="sec"><div class="sech"><h2>Холбоотой</h2></div><div class="grid">{"".join(card(x) for x in more)}</div></section>') if more else ""
     return (f'<div class="wrap"><article class="story"><a class="back" href="{link("/cat/" + c[0] + "/")}">← {c[1]}</a><div class="sp">{kick(p)}'
             f'<h1>{e(p["title"])}</h1>{dek}'
-            f'<div class="by">{by}<span>{fmt_t(p["d"])}</span>{upd}</div><div class="art">{picture(p)}</div>'
+            f'<div class="by">{by}<span>{fmt_t(p["d"])}</span>{upd}</div><figure class="art">{picture(p)}</figure>{cap}'
             f'<div class="body">{markdown(p.get("body"))}</div>'
             f'<div class="share"><button class="btn" data-copy="{e(URL + "/a/" + p["id"] + "/")}">Холбоос хуулах</button>'
             f'<a class="btn" href="https://www.facebook.com/sharer/sharer.php?u={e(URL + "/a/" + p["id"] + "/")}" target="_blank" rel="noopener">Facebook-д хуваалцах</a></div>'

@@ -45,6 +45,8 @@ collections:
       - {name: date, label: Нийтлэх огноо, widget: datetime, hint: "Ирээдүйн цаг сонговол тэр үед нийтлэгдэнэ (өдөр бүрийн шинэчлэлтээр)."}
       - {name: byline, label: Сурвалжлагч, widget: string, required: false}
       - {name: image, label: Нүүр зураг, widget: image, required: false}
+      - {name: imageAlt, label: Зургийн тайлбар (харагдахгүй хүмүүст), widget: string, required: false}
+      - {name: imageCredit, label: Зургийн эх сурвалж, widget: string, required: false, hint: "Жишээ: Зураг: Нэр / CC BY-SA 4.0 / Wikimedia Commons"}
       - {name: featured, label: Нүүрэнд онцлох, widget: boolean, default: false, required: false}
       - {name: draft, label: Ноорог (сайтад гаргахгүй), widget: boolean, default: false, required: false}
       - {name: body, label: Мэдээний текст, widget: markdown}

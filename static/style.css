@@ -76,7 +76,9 @@ main,footer{position:relative;z-index:1}
 .story .dek{font-size:19px}
 .by{display:flex;gap:8px 16px;flex-wrap:wrap;font-size:14px;color:var(--mut);border-block:1px solid var(--line);padding:12px 0;margin:22px 0}
 .by b{color:var(--ink)}
-.story .art{aspect-ratio:16/9;border-radius:18px;overflow:hidden;margin-bottom:26px}
+.story .art{aspect-ratio:16/9;border-radius:18px;overflow:hidden;margin:0 0 26px}
+.story .art:has(+.cap){margin-bottom:8px}
+.cap{font-size:13px;color:var(--mut);margin:0 0 24px}.cap a{text-decoration:underline}
 .body{font-size:18px;line-height:1.75;color:#e3e8f6;overflow-wrap:anywhere}
 .body h2,.body h3,.body h4{font-size:22px;margin:32px 0 10px}
 .body a{color:#8fb2ff;text-decoration:underline;text-underline-offset:3px}
