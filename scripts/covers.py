@@ -15,11 +15,12 @@ OUT = ROOT / "static/uploads/ai"
 KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 API = "https://generativelanguage.googleapis.com/v1beta"
 MAX = int(os.environ.get("MAX_COVERS", "8"))
+AI_V = 2
 HOURS = float(os.environ.get("COVER_HOURS") or "36")
 UB = dt.timezone(dt.timedelta(hours=8))
 
 STYLE = {
-    "politics": "deep navy and electric blue palette, monumental architecture, flags as abstract color fields",
+    "politics": "deep navy and electric blue palette, parliament hall interiors, documents, microphones, winter city",
     "youth": "neon magenta and cyan palette, esports arena lights, stage lights, energetic",
     "trading": "dark green and lime palette, glowing candlestick charts, coins, trading screens",
     "economy": "teal and emerald palette, city skyline, abstract growth shapes",
@@ -40,17 +41,57 @@ def http(url, data=None, headers=None, timeout=120):
         return r.read()
 
 
+SCENE_SYS = (
+    "You are the art director of a news site in Mongolia. Read the news item (usually in Mongolian) and describe ONE "
+    "concrete, literal visual scene for its cover image, in English, 45-70 words. Show the actual subject: e.g. fuel price "
+    "-> close-up of a fuel pump nozzle and a petrol station at dusk; extreme cold -> frozen river valley, frost, steaming "
+    "breath of horses; trade figures -> container trains and trucks at a border terminal; stock futures -> trading screens. "
+    "Setting: if the story is in Mongolia, use authentic Mongolian settings (Ulaanbaatar's modern glass towers, Soviet-era "
+    "apartment blocks, ger districts on hillsides, snowy steppe, Gobi desert, wooden fences, Land Cruisers, horses). "
+    "NEVER use onion domes, mosques, minarets, palaces or fantasy castles. No text, signs, logos, flags, faces or real "
+    "people; people only as small anonymous figures from behind. For tragedies or crime, be calm and symbolic. "
+    "Reply with the scene description only."
+)
+
+
+def cf_text(messages):
+    if not (CF_ID and CF_TOKEN):
+        return ""
+    for model in ("@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"):
+        url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ID}/ai/run/{model}"
+        try:
+            res = json.loads(http(url, data=json.dumps({"messages": messages, "max_tokens": 200}).encode(),
+                                  headers={"Authorization": f"Bearer {CF_TOKEN}", "Content-Type": "application/json"}, timeout=60))
+            out = (res.get("result") or {}).get("response")
+            if isinstance(out, dict):
+                out = json.dumps(out)
+            if out and len(out.strip()) > 30:
+                return out.strip().strip('"')
+        except urllib.error.HTTPError as ex:
+            log(f"{model} HTTP {ex.code}: {ex.read()[:160]!r}")
+        except Exception as ex:
+            log(f"{model} failed: {str(ex)[:160]}")
+    return ""
+
+
+def scene_for(p):
+    body = re.sub(r"\s+", " ", str(p.get("body", "")))[:900]
+    user = f"Category: {p.get('cat','')}\nTitle: {p.get('title','')}\nSummary: {p.get('dek','')}\nText: {body}"
+    return cf_text([{"role": "system", "content": SCENE_SYS}, {"role": "user", "content": user}])
+
+
 def prompt_for(p):
     style = STYLE.get(p.get("cat"), STYLE["society"])
+    scene = scene_for(p)
+    if scene:
+        log("scene:", scene[:160])
+    else:
+        scene = f"A symbolic scene about: {p.get('dek') or p.get('title','')}"
     return (
-        "Create a striking, premium editorial cover illustration for a news article. "
-        f"Article (in Mongolian): \"{p.get('title','')}\". Summary: \"{p.get('dek','')}\". "
-        "Show the topic symbolically with objects, places, buildings, landscapes, charts or scenery. "
-        "Style: cinematic 3D render, glossy materials, dramatic volumetric light, shallow depth of field, rich detail, "
-        f"magazine-cover quality, {style}. Wide 16:9 composition. "
-        "STRICT RULES: no text, no letters, no numbers, no logos, no watermarks; no real or identifiable people and no faces "
-        "(people only as distant anonymous silhouettes if needed); no flags of specific organizations; nothing gory, violent, "
-        "or disrespectful; for tragedies use calm, respectful symbolic imagery (e.g. candles, calm sea at dusk)."
+        f"{scene} "
+        "Style: premium editorial cover illustration, cinematic semi-realistic 3D render, dramatic volumetric light, "
+        f"shallow depth of field, rich detail, magazine quality, color mood: {style}. Wide 16:9 composition. "
+        "No text, no letters, no numbers, no logos, no watermarks, no faces, no onion domes, no palaces."
     )
 
 
@@ -103,7 +144,7 @@ def cloudflare(prompt, seed):
     if not (CF_ID and CF_TOKEN):
         return None, None
     url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
-    body = json.dumps({"prompt": prompt[:2000], "steps": 6}).encode()
+    body = json.dumps({"prompt": prompt[:2000], "steps": 8}).encode()
     try:
         res = json.loads(http(url, data=body, headers={"Authorization": f"Bearer {CF_TOKEN}", "Content-Type": "application/json"}))
         img = (res.get("result") or {}).get("image")
@@ -152,7 +193,10 @@ def main():
             p = json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             continue
-        if p.get("draft") or p.get("image") or p.get("noAiImage"):
+        if p.get("draft") or p.get("noAiImage"):
+            continue
+        img = str(p.get("image") or "")
+        if img and not (img.startswith("/uploads/ai/") and p.get("aiV", 1) < AI_V):
             continue
         try:
             d = dt.datetime.fromisoformat(str(p.get("date", "")).replace("Z", "+00:00"))
@@ -189,6 +233,7 @@ def main():
         p["image"] = f"/uploads/ai/{f.stem}.jpg"
         p["imageAlt"] = "Мэдээний сэдвийг илэрхийлсэн AI чимэглэл"
         p["imageCredit"] = "Чимэглэл: AI-аар бүтээв (бодит зураг биш)"
+        p["aiV"] = AI_V
         f.write_text(json.dumps(p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         made += 1
         log(f"cover {f.stem} via {src} ({len(jpg)//1024} KB)")
