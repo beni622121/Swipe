@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Make an AI illustration for each new Swipe article that has no picture yet.
 
-Uses a Gemini image model (GEMINI_API_KEY) and falls back to Pollinations
-(free, no key). Images are clearly credited on the site as AI illustrations,
+Uses a Gemini image model (GEMINI_API_KEY) Cloudflare Workers AI (FLUX.1 schnell, free daily quota) first, then Gemini
+image models if the account has quota. Images are clearly credited on the site as AI illustrations,
 never presented as real photos, and never show real, identifiable people.
 Saves JPEGs to static/uploads/ai/<post id>.jpg and fills image, imageAlt and
 imageCredit in the post. Needs Pillow for JPEG conversion.
@@ -91,6 +91,29 @@ def gemini_image(prompt, models):
     return None, None
 
 
+CF_ID = os.environ.get("CF_ACCOUNT_ID", "").strip()
+CF_TOKEN = os.environ.get("CF_API_TOKEN", "").strip()
+
+
+def cloudflare(prompt, seed):
+    """Cloudflare Workers AI, FLUX.1 schnell: free 10,000 neurons/day (~150+ images)."""
+    if not (CF_ID and CF_TOKEN):
+        return None, None
+    url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    body = json.dumps({"prompt": prompt[:2000], "steps": 6, "seed": seed}).encode()
+    try:
+        res = json.loads(http(url, data=body, headers={"Authorization": f"Bearer {CF_TOKEN}", "Content-Type": "application/json"}))
+        img = (res.get("result") or {}).get("image")
+        if img:
+            return base64.b64decode(img), "cloudflare-flux-schnell"
+        log("cloudflare: no image", str(res)[:200])
+    except urllib.error.HTTPError as ex:
+        log(f"cloudflare HTTP {ex.code}: {ex.read()[:200]!r}")
+    except Exception as ex:
+        log("cloudflare failed:", str(ex)[:160])
+    return None, None
+
+
 def pollinations(prompt, seed):
     url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt[:900])
            + f"?width=1280&height=720&nologo=true&seed={seed}&model=flux")
@@ -126,7 +149,7 @@ def main():
             p = json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             continue
-        if p.get("draft") or p.get("image") or p.get("noAiImage") or p.get("aiTried"):
+        if p.get("draft") or p.get("image") or p.get("noAiImage"):
             continue
         try:
             d = dt.datetime.fromisoformat(str(p.get("date", "")).replace("Z", "+00:00"))
@@ -141,15 +164,18 @@ def main():
     log(f"{len(todo)} posts need a cover")
     models = gemini_models() if KEY else []
     log("image models:", models[:4])
-    made = 0
+    made, fails = 0, 0
     for _, f, p in todo[:MAX]:
         pr = prompt_for(p)
-        raw, src = gemini_image(pr, models) if models else (None, None)
+        seed = int(re.sub(r"\D", "", f.stem)[-9:] or 1)
+        raw, src = cloudflare(pr, seed)
+        if not raw and models:
+            raw, src = gemini_image(pr, models)
         if not raw:
-            raw, src = pollinations(pr, abs(hash(f.stem)) % 100000)
-        if not raw:
-            p["aiTried"] = True  # do not retry this post every hour
-            f.write_text(json.dumps(p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            fails += 1
+            if fails >= 2:
+                log("no image service available right now; will retry next hour")
+                break
             continue
         try:
             jpg = to_jpeg(raw)
