@@ -14,9 +14,9 @@ POSTS = ROOT / "content/posts"
 OUT = ROOT / "static/uploads/ai"
 KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 API = "https://generativelanguage.googleapis.com/v1beta"
-MAX = int(os.environ.get("MAX_COVERS", "8"))
+MAX = int(os.environ.get("MAX_COVERS") or "6")
 AI_V = 3
-HOURS = float(os.environ.get("COVER_HOURS") or "36")
+HOURS = float(os.environ.get("COVER_HOURS") or "336")
 UB = dt.timezone(dt.timedelta(hours=8))
 
 STYLE = {
@@ -155,7 +155,7 @@ def cloudflare(prompt, seed):
     if not (CF_ID and CF_TOKEN):
         return None, None
     url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
-    body = json.dumps({"prompt": prompt[:2000], "steps": 8}).encode()
+    body = json.dumps({"prompt": prompt[:2000], "steps": 6}).encode()
     try:
         res = json.loads(http(url, data=body, headers={"Authorization": f"Bearer {CF_TOKEN}", "Content-Type": "application/json"}))
         img = (res.get("result") or {}).get("image")

@@ -10,10 +10,10 @@ on:
         default: "6"
       cover_hours:
         description: "Хэдэн цагийн доторх зураггүй мэдээнд зураг хийх"
-        default: "36"
+        default: "336"
       max_covers:
         description: "Нэг удаад хийх зургийн дээд тоо"
-        default: "8"
+        default: "6"
 
 permissions:
   contents: write
@@ -42,7 +42,7 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           WINDOW_HOURS: ${{ inputs.window_hours }}
           COVER_HOURS: ${{ inputs.cover_hours }}
-          MAX_COVERS: ${{ inputs.max_covers || '8' }}
+          MAX_COVERS: ${{ inputs.max_covers }}
         run: |
           pip install -q pillow || true
           a=$(python -u scripts/markets.py || echo 0)
