@@ -48,7 +48,7 @@ SCENE_SYS = (
     "breath of horses; trade figures -> container trains and trucks at a border terminal; stock futures -> trading screens. "
     "Setting: if the story is in Mongolia, use authentic Mongolian settings (Ulaanbaatar's modern glass towers, Soviet-era "
     "apartment blocks, ger districts on hillsides, snowy steppe, Gobi desert, wooden fences, Land Cruisers, horses). "
-    "NEVER use onion domes, mosques, minarets, palaces or fantasy castles. No text, signs, logos, flags, faces or real "
+    "NEVER use onion domes, mosques, minarets, palaces or fantasy castles. Never mention brand or company names, logos, stamps or words. Vary the composition; avoid generic office trading screens unless the story is purely about markets. No text, signs, logos, flags, faces or real "
     "people; people only as small anonymous figures from behind. For tragedies or crime, be calm and symbolic. "
     "Reply with the scene description only."
 )
