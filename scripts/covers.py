@@ -93,6 +93,9 @@ def gemini_image(prompt, models):
 
 CF_ID = os.environ.get("CF_ACCOUNT_ID", "").strip()
 CF_TOKEN = os.environ.get("CF_API_TOKEN", "").strip()
+_m = re.search(r"(cfut_[A-Za-z0-9_\-]+|[A-Za-z0-9_\-]{40,})", CF_TOKEN)
+if _m:  # tolerate a pasted curl line / "Bearer ..." / quotes
+    CF_TOKEN = _m.group(1)
 
 
 def cloudflare(prompt, seed):
