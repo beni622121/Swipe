@@ -1,4 +1,4 @@
-name: Арилжааны мэдээ (Gemini)
+name: Арилжааны мэдээ ба AI зураг (Gemini)
 
 on:
   schedule:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   write:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     outputs:
       made: ${{ steps.run.outputs.made }}
     steps:
@@ -34,14 +34,17 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           WINDOW_HOURS: ${{ inputs.window_hours }}
         run: |
-          made=$(python -u scripts/markets.py || echo 0)
-          echo "made=${made:-0}" >> "$GITHUB_OUTPUT"
+          pip install -q pillow || true
+          a=$(python -u scripts/markets.py || echo 0)
+          b=$(python -u scripts/covers.py || echo 0)
+          made=$(( ${a:-0} + ${b:-0} ))
+          echo "made=${made}" >> "$GITHUB_OUTPUT"
           python build.py >/dev/null
       - if: steps.run.outputs.made != '0'
         run: |
           git config user.name "Swipe редакц"
           git config user.email "noreply@anthropic.com"
-          git add content/posts content/state
+          git add content/posts content/state static/uploads/ai
           git commit -m "Арилжааны мэдээ $(TZ=Asia/Ulaanbaatar date '+%Y-%m-%d %H:%M')" || exit 0
           for i in 1 2 3; do git pull --rebase -X theirs -q && git push && break; sleep 5; done
       - if: steps.run.outputs.made == '0'

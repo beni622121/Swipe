@@ -484,7 +484,8 @@ for p in posts:
     EMBED_SCRIPTS.clear()
     body_html = article(p)
     img = p.get("image") or ""
-    og = e(URL.split(BASE)[0] + BASE + img) if img.startswith("/") else (e(img) if img.startswith("https://") else "")
+    origin = URL[: -len(BASE)] if BASE and URL.endswith(BASE) else URL
+    og = e(origin + BASE + img) if img.startswith("/") else (e(img) if img.startswith("https://") else "")
     write(f"/a/{p['id']}/", page(p["title"], p.get("dek") or plain(p.get("body")), body_html, f"/a/{p['id']}/", "read", og))
 write("/404.html", page("Хуудас олдсонгүй", TAG, empty(f'Хуудас олдсонгүй<br><a class="btn pri" href="{link("/")}">Нүүр хуудас</a>'), "/404.html", "read"))
 
