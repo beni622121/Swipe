@@ -103,7 +103,7 @@ def cloudflare(prompt, seed):
     if not (CF_ID and CF_TOKEN):
         return None, None
     url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
-    body = json.dumps({"prompt": prompt[:2000], "steps": 6, "seed": seed}).encode()
+    body = json.dumps({"prompt": prompt[:2000], "steps": 6}).encode()
     try:
         res = json.loads(http(url, data=body, headers={"Authorization": f"Bearer {CF_TOKEN}", "Content-Type": "application/json"}))
         img = (res.get("result") or {}).get("image")
