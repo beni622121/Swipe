@@ -15,7 +15,7 @@ OUT = ROOT / "static/uploads/ai"
 KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 API = "https://generativelanguage.googleapis.com/v1beta"
 MAX = int(os.environ.get("MAX_COVERS", "8"))
-AI_V = 2
+AI_V = 3
 HOURS = float(os.environ.get("COVER_HOURS") or "36")
 UB = dt.timezone(dt.timedelta(hours=8))
 
@@ -77,7 +77,18 @@ def cf_text(messages):
 def scene_for(p):
     body = re.sub(r"\s+", " ", str(p.get("body", "")))[:900]
     user = f"Category: {p.get('cat','')}\nTitle: {p.get('title','')}\nSummary: {p.get('dek','')}\nText: {body}"
-    return cf_text([{"role": "system", "content": SCENE_SYS}, {"role": "user", "content": user}])
+    scene = cf_text([{"role": "system", "content": SCENE_SYS}, {"role": "user", "content": user}])
+    if not scene:
+        return ""
+    # strip brand / company names (Latin words that appear in the article) so FLUX doesn't paint logos
+    src = f"{p.get('title','')} {p.get('dek','')} {body}"
+    for w in set(re.findall(r"[A-Za-z][A-Za-z0-9.&'-]{2,}", src)):
+        if w.lower() in ("the", "and", "for", "ceo", "usd", "etf"):
+            continue
+        scene = re.sub(rf"(?i)\b{re.escape(w)}('s)?\b", "", scene)
+    scene = re.sub(r"(?i)\bulaanbaatar\b", "a Mongolian city of Soviet-era apartment blocks and modern glass towers", scene)
+    scene = re.sub(r"[^.]*\b(logo|logos|stamp|sign|banner|headline)\b[^.]*\.", "", scene, flags=re.I)
+    return re.sub(r"\s{2,}", " ", scene).strip()
 
 
 def prompt_for(p):
