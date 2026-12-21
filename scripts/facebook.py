@@ -75,9 +75,8 @@ def main():
         call("", {"id": link, "scrape": "true"})
     except Exception as ex:
         log("scrape warn:", str(ex)[:200])
-    msg = p.get("title", "").strip()
-    if p.get("dek"):
-        msg += "\n\n" + p["dek"].strip()
+    # the link card already shows the title, so the text carries the summary
+    msg = (p.get("dek") or p.get("title", "")).strip()
     res = call(f"{page}/feed", {"message": msg, "link": link})
     log("posted", stem, res.get("id"))
     state = {k: v for k, v in state.items() if k >= (dt.datetime.now(UB) - dt.timedelta(days=7)).strftime("%Y%m%d")}
