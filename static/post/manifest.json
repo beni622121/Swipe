@@ -1,0 +1,22 @@
+{
+ "name": "Swipe Редакц",
+ "short_name": "Swipe Редакц",
+ "start_url": "/post/",
+ "scope": "/post/",
+ "display": "standalone",
+ "background_color": "#070b1a",
+ "theme_color": "#070b1a",
+ "icons": [
+  {
+   "src": "/post/icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "/post/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

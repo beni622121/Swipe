@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#070b1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Swipe Редакц">
+<link rel="apple-touch-icon" href="/post/icon-180.png">
+<link rel="manifest" href="/post/manifest.json">
+<title>Swipe Редакц</title>
+<style>
+:root{color-scheme:dark;--bg:#070b1a;--ink:#f3f5fb;--mut:#9ba6c6;--line:#ffffff22;--panel:#0f1736;--red:#ff3b30;--blue:#2f6bff;--ok:#2fd27a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Golos Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 18px}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.03em;display:flex;align-items:center;gap:8px}
+.logo i{width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:0 0 14px var(--red)}
+.who{font-size:13px;color:var(--mut);background:none;border:0;padding:6px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:16px 2px 6px;text-transform:uppercase;letter-spacing:.04em}
+input,textarea,select{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 14px;outline:none;-webkit-appearance:none;appearance:none}
+input:focus,textarea:focus,select:focus{border-color:var(--blue)}
+textarea{min-height:200px;resize:vertical}
+#dek{min-height:70px}
+.cats{display:flex;flex-wrap:wrap;gap:8px}
+.cats button{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:99px;padding:9px 14px;font:inherit;font-size:15px}
+.cats button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.photo{display:grid;place-items:center;min-height:180px;border:1.5px dashed #ffffff3a;border-radius:18px;background:var(--panel);overflow:hidden;position:relative;text-align:center;color:var(--mut)}
+.photo img{width:100%;display:block}
+.photo input{position:absolute;inset:0;opacity:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px}
+.row input{width:auto;transform:scale(1.4)}
+.go{margin-top:22px;width:100%;border:0;border-radius:16px;padding:17px;font:inherit;font-weight:700;font-size:18px;background:var(--red);color:#fff}
+.go:disabled{opacity:.55}
+.hint{font-size:13px;color:var(--mut);margin:6px 2px 0}
+.msg{margin-top:16px;padding:14px;border-radius:14px;display:none}
+.msg.err{display:block;background:#ff3b3022;border:1px solid #ff3b3066}
+.msg.ok{display:block;background:#2fd27a1f;border:1px solid #2fd27a66}
+.msg a{color:#8fb3ff}
+#login{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:24px}
+.card h1{font-size:22px;margin:0 0 6px}
+.card p{color:var(--mut);margin:0 0 14px;font-size:15px}
+.count{float:right;font-weight:400;text-transform:none;letter-spacing:0}
+</style>
+</head>
+<body>
+<header><div class="logo"><i></i>Swipe Редакц</div><button class="who" id="who" hidden></button></header>
+
+<section id="login" class="card">
+  <h1>Нэвтрэх</h1>
+  <p>Редакцаас өгсөн кодоо оруулна уу. Нэг удаа оруулахад энэ утсанд хадгалагдана.</p>
+  <input id="code" type="password" inputmode="text" autocomplete="current-password" placeholder="Нэвтрэх код">
+  <button class="go" id="enter">Нэвтрэх</button>
+  <div class="msg" id="lmsg"></div>
+</section>
+
+<form id="form" hidden>
+  <label for="title">Гарчиг <span class="count" id="tc"></span></label>
+  <input id="title" maxlength="160" placeholder="Мэдээний гарчиг" autocomplete="off">
+
+  <label>Зураг</label>
+  <div class="photo" id="photo"><span>📷 Зураг авах эсвэл сонгох</span><input type="file" id="file" accept="image/*"></div>
+  <input id="credit" placeholder="Зургийн эх сурвалж (жишээ нь: Swipe, Б.Бат)" style="margin-top:8px">
+  <p class="hint">Зураггүй бол Swipe автоматаар чимэглэл хийнэ.</p>
+
+  <label>Ангилал</label>
+  <div class="cats" id="cats"></div>
+
+  <label for="dek">Товч агуулга</label>
+  <textarea id="dek" maxlength="300" placeholder="1–2 өгүүлбэр. Нүүр хуудас, Facebook дээр харагдана."></textarea>
+
+  <label for="body">Мэдээ</label>
+  <textarea id="body" placeholder="Мэдээний бүтэн текст. Догол мөрийг хоосон мөрөөр тусгаарлана."></textarea>
+
+  <label for="embed">Instagram / YouTube / X холбоос (заавал биш)</label>
+  <input id="embed" type="url" inputmode="url" placeholder="https://…">
+
+  <div class="row"><span>⭐ Онцлох мэдээ</span><input type="checkbox" id="featured"></div>
+
+  <button class="go" id="send" type="submit">Нийтлэх</button>
+  <div class="msg" id="msg"></div>
+</form>
+
+<script>
+const API = "https://swipe-auth.swipemn.workers.dev/api/post";
+const CATS = [["society","Нийгэм"],["politics","Улс төр"],["economy","Эдийн засаг"],["sport","Спорт"],["youth","Залуучууд"],["culture","Соёл"],["tech","Технологи"],["trading","Арилжаа"]];
+const $ = (id) => document.getElementById(id);
+const store = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}} };
+let code = store.get("swipe_code"), cat = "society", image = null;
+
+async function call(payload) {
+  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json", "x-swipe-code": code || "" }, body: JSON.stringify(payload) });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(d.error || ("Алдаа " + r.status));
+  return d;
+}
+function show(el, text, ok) { el.className = "msg " + (ok ? "ok" : "err"); el.innerHTML = text; }
+
+function loggedIn(name) {
+  $("login").style.display = "none"; $("form").hidden = false;
+  $("who").hidden = false; $("who").textContent = (name || "") + " · Гарах";
+}
+$("who").onclick = () => { if (confirm("Энэ утаснаас гарах уу?")) { store.del("swipe_code"); store.del("swipe_name"); location.reload(); } };
+
+$("enter").onclick = async () => {
+  code = $("code").value.trim();
+  if (!code) return;
+  $("enter").disabled = true;
+  try { const d = await call({ check: true }); store.set("swipe_code", code); store.set("swipe_name", d.name || ""); loggedIn(d.name); }
+  catch (e) { show($("lmsg"), e.message); }
+  $("enter").disabled = false;
+};
+
+CATS.forEach(([v, t]) => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.v = v;
+  if (v === cat) b.className = "on";
+  b.onclick = () => { cat = v; [...$("cats").children].forEach((x) => x.className = x.dataset.v === v ? "on" : ""); };
+  $("cats").appendChild(b);
+});
+$("title").oninput = () => { $("tc").textContent = $("title").value.length + "/160"; };
+
+// shrink the photo on the phone before sending (fast upload, sharp enough for the site)
+async function onPhoto() {
+  const f = $("file").files[0]; if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f);
+    const max = 1600, s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    image = c.toDataURL("image/jpeg", 0.85);
+    $("photo").innerHTML = ""; const im = new Image(); im.src = image; $("photo").appendChild(im);
+    const inp = $("file"); $("photo").appendChild(inp);
+  } catch (e) { show($("msg"), "Зургийг уншиж чадсангүй. Өөр зураг сонгоно уу."); }
+}
+$("file").onchange = onPhoto;
+
+$("form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const payload = { title: $("title").value, dek: $("dek").value, body: $("body").value, cat, embed: $("embed").value,
+                    featured: $("featured").checked, image, imageCredit: $("credit").value };
+  if (payload.title.trim().length < 5) return show($("msg"), "Гарчгаа бичнэ үү.");
+  if (payload.body.trim().length < 20) return show($("msg"), "Мэдээний текстээ бичнэ үү.");
+  $("send").disabled = true; $("send").textContent = "Илгээж байна…";
+  try {
+    const d = await call(payload);
+    show($("msg"), `✅ Нийтэллээ! 2–3 минутын дараа сайтад, дараа нь Facebook-т гарна.<br><a href="${d.url}">${d.url}</a>`, true);
+    ["title","dek","body","embed","credit"].forEach((k) => $(k).value = ""); $("featured").checked = false; image = null;
+    $("photo").innerHTML = '<span>📷 Зураг авах эсвэл сонгох</span>'; const inp = document.createElement("input");
+    inp.type = "file"; inp.id = "file"; inp.accept = "image/*"; $("photo").appendChild(inp); inp.onchange = onPhoto;
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  } catch (e) {
+    show($("msg"), e.message);
+    if (/код/.test(e.message)) { store.del("swipe_code"); }
+  }
+  $("send").disabled = false; $("send").textContent = "Нийтлэх";
+};
+
+if (code) loggedIn(store.get("swipe_name")); else $("login").style.display = "block";
+</script>
+</body>
+</html>

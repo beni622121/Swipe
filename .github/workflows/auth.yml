@@ -3,7 +3,7 @@ name: Админ нэвтрэх үйлчилгээ (Cloudflare Worker)
 on:
   push:
     branches: [main]
-    paths: ["workers/auth/**", ".github/workflows/auth.yml"]
+    paths: ["workers/auth/**", ".github/workflows/auth.yml", "content/staff.json"]
   workflow_dispatch:
 
 jobs:
@@ -37,9 +37,11 @@ jobs:
       - name: deploy
         working-directory: workers/auth
         run: npx --yes wrangler@4 deploy
-      - name: secret
+      - name: secrets
         working-directory: workers/auth
         env:
-          SECRET: ${{ secrets.GH_OAUTH_SECRET }}
+          BOT: ${{ secrets.SWIPE_BOT_TOKEN }}
         run: |
-          if [ -n "$SECRET" ]; then printf '%s' "$SECRET" | npx --yes wrangler@4 secret put GITHUB_CLIENT_SECRET; else echo "GH_OAUTH_SECRET not set yet"; fi
+          python3 -c "import json;print(json.dumps(json.load(open('../../content/staff.json')),ensure_ascii=False))" | npx --yes wrangler@4 secret put STAFF
+          t=$(printf '%s' "$BOT" | grep -oE '(github_pat_|ghp_)[A-Za-z0-9_]+' | head -1)
+          if [ -n "$t" ]; then printf '%s' "$t" | npx --yes wrangler@4 secret put GH_TOKEN; else echo "SWIPE_BOT_TOKEN not set yet"; fi
