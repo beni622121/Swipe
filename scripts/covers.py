@@ -101,6 +101,7 @@ def scene_for(p):
         if w.lower() in ("the", "and", "for", "ceo", "usd", "etf"):
             continue
         scene = re.sub(rf"(?i)\b{re.escape(w)}('s)?\b", "", scene)
+    scene = re.sub(r"(?i)\b(state great khural|parliament(ary)?( building| hall| chamber)?|legislat\w+ (hall|chamber))\b", "a grand modern civic building", scene)
     scene = re.sub(r"(?i)\bulaanbaatar\b", "a Mongolian city of Soviet-era apartment blocks and modern glass towers", scene)
     scene = re.sub(r"[,;]?[^,.;]*\b(logo|logos|stamp|signs?|banners?|headlines?)\b[^,.;]*", "", scene, flags=re.I)
     return re.sub(r"\s{2,}", " ", scene).strip()
@@ -219,6 +220,78 @@ def pollinations(prompt, seed):
     return None, None
 
 
+FLAG_PNG = ROOT / "static/brand/mn_flag.png"
+FLAG_SRC = "https://upload.wikimedia.org/wikipedia/commons/4/4c/Flag_of_Mongolia.svg"  # MNS 6262:2011, public domain
+MN_STATE = re.compile(r"УИХ|Улсын Их Хурал|Засгийн газар|Ерөнхийлөгч|Ерөнхий сайд|Монгол Улс|сайд|чуулган|Үндсэн хууль|"
+                      r"төрийн|Төрийн|Их Хурал|УИХ-ын|намрын|хаврын", re.I)
+
+
+def mn_flag():
+    """The real Mongolian state flag, rendered from the official-spec SVG once and cached in the repo."""
+    if FLAG_PNG.exists():
+        from PIL import Image
+        return Image.open(FLAG_PNG).convert("RGBA")
+    try:
+        import cairosvg
+        from PIL import Image
+        svg = http(FLAG_SRC, timeout=30)
+        if b"<svg" not in svg[:600]:
+            return None
+        png = cairosvg.svg2png(bytestring=svg, output_width=480, output_height=240)
+        FLAG_PNG.parent.mkdir(parents=True, exist_ok=True)
+        FLAG_PNG.write_bytes(png)
+        log("mongolian flag cached")
+        return Image.open(io.BytesIO(png)).convert("RGBA")
+    except Exception as ex:
+        log("flag unavailable:", str(ex)[:160])
+        return None
+
+
+def add_flag(jpg):
+    """Put the accurate Mongolian flag as a clean badge in the top-left corner (AI never draws flags)."""
+    from PIL import Image, ImageFilter
+    fl = mn_flag()
+    if fl is None:
+        return jpg
+    im = Image.open(io.BytesIO(jpg)).convert("RGBA")
+    w = 150
+    fl = fl.resize((w, w // 2), Image.LANCZOS)
+    x, y = 32, 28
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    box = Image.new("RGBA", (w + 6, w // 2 + 6), (0, 0, 0, 140))
+    sh.paste(box, (x - 1, y + 3))
+    sh = sh.filter(ImageFilter.GaussianBlur(6))
+    im = Image.alpha_composite(im, sh)
+    frame = Image.new("RGBA", (w + 4, w // 2 + 4), (255, 255, 255, 235))
+    im.paste(frame, (x - 2, y - 2), frame)
+    im.paste(fl, (x, y), fl)
+    buf = io.BytesIO()
+    im.convert("RGB").save(buf, "JPEG", quality=84, optimize=True, progressive=True)
+    return buf.getvalue()
+
+
+def has_symbols(raw):
+    """Ask a small vision model whether the picture shows a flag, emblem or readable text. True = reject."""
+    if not (CF_ID and CF_TOKEN):
+        return False
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(raw)).convert("RGB")
+        im.thumbnail((512, 512))
+        b = io.BytesIO(); im.save(b, "JPEG", quality=80)
+        body = json.dumps({"image": list(b.getvalue()), "max_tokens": 8,
+                           "prompt": "Does this picture show any national flag, coat of arms, state emblem or emblem "
+                                     "on a wall? Answer only yes or no."}).encode()
+        url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ID}/ai/run/@cf/llava-hf/llava-1.5-7b-hf"
+        res = json.loads(http(url, data=body, headers={"Authorization": f"Bearer {CF_TOKEN}", "Content-Type": "application/json"}, timeout=60))
+        ans = str((res.get("result") or {}).get("description") or (res.get("result") or {}).get("response") or "").lower()
+        log("vision check:", ans[:40])
+        return ans.strip().startswith("yes")
+    except Exception as ex:
+        log("vision check failed:", str(ex)[:120])
+        return False
+
+
 def to_jpeg(raw):
     from PIL import Image
     im = Image.open(io.BytesIO(raw)).convert("RGB")
@@ -304,6 +377,11 @@ def main():
         pr = prompt_for(p)
         STEPS = 8 if f.stem.startswith("auto") else 6
         raw, src = cloudflare(pr, seed)
+        if raw and has_symbols(raw):  # AI-drawn flags/emblems are always wrong: redraw once
+            log("flag/emblem detected, redrawing")
+            raw2, src2 = cloudflare(pr + " Plain unmarked walls and empty flagpoles.", seed + 7)
+            if raw2 and not has_symbols(raw2):
+                raw, src = raw2, src2
         if not raw and models:
             raw, src = gemini_image(pr, models)
         if not raw:
@@ -317,6 +395,8 @@ def main():
         except Exception as ex:
             log("image decode failed:", ex)
             continue
+        if MN_STATE.search(f"{p.get('title','')} {p.get('dek','')}") and p.get("cat") in ("politics", "economy", "society"):
+            jpg = add_flag(jpg)
         (OUT / f"{f.stem}.jpg").write_bytes(jpg)
         set_image(f, p, f"/uploads/ai/{f.stem}.jpg")
         made += 1

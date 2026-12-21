@@ -44,7 +44,7 @@ jobs:
           COVER_HOURS: ${{ inputs.cover_hours }}
           MAX_COVERS: ${{ inputs.max_covers }}
         run: |
-          pip install -q pillow || true
+          pip install -q pillow cairosvg || true
           a=$(python -u scripts/markets.py || echo 0)
           b=$(python -u scripts/covers.py || echo 0)
           made=$(( ${a:-0} + ${b:-0} ))
@@ -54,7 +54,7 @@ jobs:
         run: |
           git config user.name "Swipe редакц"
           git config user.email "noreply@anthropic.com"
-          git add content/posts content/state static/uploads/ai
+          git add content/posts content/state static/uploads/ai static/brand
           git commit -m "Арилжааны мэдээ $(TZ=Asia/Ulaanbaatar date '+%Y-%m-%d %H:%M')" || exit 0
           for i in 1 2 3; do git pull --rebase -X theirs -q && git push && break; sleep 5; done
       - if: steps.run.outputs.made == '0'
