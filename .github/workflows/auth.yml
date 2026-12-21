@@ -11,9 +11,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
     steps:
+      - name: token
+        env:
+          RAW: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          t=$(printf '%s' "$RAW" | grep -oE 'cfut_[A-Za-z0-9_-]+' | head -1)
+          [ -z "$t" ] && t=$(printf '%s' "$RAW" | tr -d ' \n\r"')
+          echo "::add-mask::$t"
+          echo "CLOUDFLARE_API_TOKEN=$t" >> "$GITHUB_ENV"
+          echo "token ends with ${t: -4}"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
