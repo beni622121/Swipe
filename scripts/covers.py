@@ -15,7 +15,7 @@ OUT = ROOT / "static/uploads/ai"
 KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 API = "https://generativelanguage.googleapis.com/v1beta"
 MAX = int(os.environ.get("MAX_COVERS") or "6")
-AI_V = 4
+AI_V = 5
 REDO_HOURS = float(os.environ.get("REDO_HOURS") or "30")
 POOL = OUT / "pool"
 POOL_SIZE = 8
@@ -102,22 +102,42 @@ def scene_for(p):
             continue
         scene = re.sub(rf"(?i)\b{re.escape(w)}('s)?\b", "", scene)
     scene = re.sub(r"(?i)\bulaanbaatar\b", "a Mongolian city of Soviet-era apartment blocks and modern glass towers", scene)
-    scene = re.sub(r"[^.]*\b(logo|logos|stamp|sign|banner|headline)\b[^.]*\.", "", scene, flags=re.I)
+    scene = re.sub(r"[,;]?[^,.;]*\b(logo|logos|stamp|signs?|banners?|headlines?)\b[^,.;]*", "", scene, flags=re.I)
+    return re.sub(r"\s{2,}", " ", scene).strip()
+
+
+FALLBACK = {  # used only when the scene writer fails; never feed Mongolian text to the image model
+    "politics": "wide-angle view of a government building on a cold clear winter morning in Ulaanbaatar, long shadows, empty plaza",
+    "economy": "container trains and trucks at a busy border terminal on the steppe, golden hour, aerial view",
+    "society": "Ulaanbaatar street at blue hour, Soviet-era apartment blocks and modern towers, small figures walking from behind",
+    "sport": "empty sports arena with dramatic floodlights and haze, wide-angle",
+    "tech": "close-up of a glowing circuit board and fiber optic light, shallow depth of field",
+    "culture": "white felt ger on a snowy steppe at sunset, smoke from the chimney, horses nearby",
+    "youth": "esports arena stage with neon magenta and cyan lights, crowd silhouettes from behind",
+    "trading": "aerial view of a glowing financial district at night, light trails",
+}
+BAD = r"(?i)\b(onion[- ]domes?|domes?|domed|cathedral|church|kremlin|palace|castle|mosque|minaret|flags?|banners?|text|words?|letters?|numbers?|logos?)\b"
+
+
+def clean_scene(scene):
+    scene = re.sub(r"[\u0400-\u04FF]+", "", scene)        # no Cyrillic for the image model
+    scene = re.sub(r"\b\d[\d,.%]*\b", "", scene)           # no numbers (they become painted text)
+    scene = re.sub(r"[,;]?\s*\b(no|without|never|avoid)\b[^,.;]*", "", scene, flags=re.I)  # negatives prime the model
+    scene = re.sub(BAD, "", scene)
     return re.sub(r"\s{2,}", " ", scene).strip()
 
 
 def prompt_for(p):
     style = STYLE.get(p.get("cat"), STYLE["society"])
-    scene = scene_for(p)
-    if scene:
-        log("scene:", scene[:160])
-    else:
-        scene = f"A symbolic scene about: {p.get('dek') or p.get('title','')}"
+    scene = clean_scene(scene_for(p) or "")
+    if len(scene) < 40:
+        log("scene writer failed; using category fallback")
+        scene = FALLBACK.get(p.get("cat"), FALLBACK["society"])
+    log("scene:", scene[:200])
     return (
-        f"{scene} "
-        "Style: award-winning cinematic editorial image, photorealistic detail with a subtle illustrated finish, "
-        f"natural colors, dramatic but realistic light, sharp focus, rich texture, color accent: {style}. Wide 16:9 composition. "
-        "No text, no letters, no numbers, no logos, no watermarks, no faces, no onion domes, no palaces."
+        f"{scene}. "
+        "Award-winning cinematic editorial photograph, photorealistic, natural colors, dramatic but realistic light, "
+        f"sharp focus, rich texture, subtle {style}. Wide 16:9 composition, clean image."
     )
 
 
