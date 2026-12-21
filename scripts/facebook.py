@@ -67,8 +67,8 @@ def main():
         log("nothing new to post")
         print(0)
         return
-    # featured story first, then in order
-    todo.sort(key=lambda x: (not x[1].get("featured"), x[0]))
+    # stories that already have their picture first (Facebook shows it), featured first, then in order
+    todo.sort(key=lambda x: (not x[1].get("image"), not x[1].get("featured"), x[0]))
     stem, p = todo[0]
     link = f"{SITE}/a/{stem}/"
     try:  # make Facebook (re)read the og: tags so the picture shows
