@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 POSTS = ROOT / "content" / "posts"
 STATE = ROOT / "content" / "state" / "fb_posted.json"
 UB = dt.timezone(dt.timedelta(hours=8))
-G = "https://graph.facebook.com/v21.0"
+G = "https://graph.facebook.com/v27.0"
 SITE = (os.environ.get("SITE_URL") or "https://swipe.mn").rstrip("/")
 PER_DAY = int(os.environ.get("FB_PER_DAY") or "10")
 
