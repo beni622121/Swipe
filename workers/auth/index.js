@@ -53,7 +53,7 @@ function b64utf8(s) {
 async function handlePost(req, env, origin) {
   if (!env.GH_TOKEN) return json({ error: "Сервер бүрэн тохируулагдаагүй байна." }, 500, origin);
   const who = await staffFor(req.headers.get("x-swipe-code"), env);
-  if (!who) return json({ error: "Нэвтрэх код буруу байна." }, 401, origin);
+  if (!who) { await new Promise((r) => setTimeout(r, 1500)); return json({ error: "Нэвтрэх код буруу байна." }, 401, origin); }
   let d;
   try { d = await req.json(); } catch (e) { return json({ error: "Өгөгдөл буруу." }, 400, origin); }
   if (d.check) return json({ ok: true, name: who.name }, 200, origin);
