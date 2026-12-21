@@ -161,3 +161,8 @@ footer{border-top:1px solid var(--line);background:#070b1ae6;padding-block:56px 
 /* TradingView iframes: match the iframe colour scheme so the dark page shows through (no white box) */
 .tradingview-widget-container iframe{color-scheme:normal;background:transparent}
 .ticker,.live .tradingview-widget-container{background:#0c1330}
+
+.follow{margin:28px 0 8px;padding:18px 20px;border-radius:18px;border:1px solid #1877f255;background:linear-gradient(135deg,#1877f222,#1877f208);display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.follow b{display:block;font-size:17px;margin-bottom:4px}.follow span{opacity:.8;font-size:14px}
+.follow .btn.pri{background:#1877f2;border-color:#1877f2;color:#fff}
+.fbf{margin-left:auto;flex:none;padding:6px 12px;border-radius:99px;background:#1877f2;color:#fff;font-size:13px;font-weight:600;white-space:nowrap}

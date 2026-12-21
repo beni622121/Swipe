@@ -75,8 +75,13 @@ def main():
         call("", {"id": link, "scrape": "true"})
     except Exception as ex:
         log("scrape warn:", str(ex)[:200])
-    # the link card already shows the title, so the text carries the summary
-    msg = (p.get("dek") or p.get("title", "")).strip()
+    # the link card already shows the title, so the text carries the summary + a call to follow
+    emo = {"politics": "🏛", "economy": "📊", "society": "📰", "sport": "🏅", "tech": "💡",
+           "culture": "🎭", "youth": "🔥", "trading": "📈"}.get(p.get("cat"), "📰")
+    tags = {"politics": "#Улс_төр", "economy": "#Эдийн_засаг", "society": "#Нийгэм", "sport": "#Спорт",
+            "tech": "#Технологи", "culture": "#Соёл", "youth": "#Залуучууд", "trading": "#Арилжаа"}.get(p.get("cat"), "")
+    msg = f"{emo} {(p.get('dek') or p.get('title', '')).strip()}\n\n👉 Дэлгэрэнгүйг доорх холбоосоор уншаарай.\n" \
+          f"🔔 Өдөр бүрийн шинэ мэдээг алгасахгүйн тулд Swipe.mn хуудсыг дагаарай!\n\n#Swipe #Мэдээ #Монгол {tags}".rstrip()
     res = call(f"{page}/feed", {"message": msg, "link": link})
     log("posted", stem, res.get("id"))
     state = {k: v for k, v in state.items() if k >= (dt.datetime.now(UB) - dt.timedelta(days=7)).strftime("%Y%m%d")}
