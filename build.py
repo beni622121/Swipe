@@ -375,7 +375,7 @@ def page(title, desc, body, path, cls="", og_img=""):
 <canvas id="gl" aria-hidden="true"></canvas><div class="bgfx"></div>
 <header class="top"><div class="wrap topi"><a class="logo" href="{link('/')}"><i></i><span>{e(NAME)}</span></a><nav class="nav">{nav}</nav></div></header>
 <main>{body}</main>
-<footer><div class="wrap"><div class="fbig">{e(NAME)}</div><div class="frow"><span>{e(TAG)}</span><span><a href="{link('/rss.xml')}">RSS</a> · © {dt.datetime.now(UB).year} {e(NAME)}</span></div></div></footer>
+<footer><div class="wrap"><div class="fbig">{e(NAME)}</div><div class="frow"><span>{e(TAG)}</span><span><a href="{link('/rss.xml')}">RSS</a> · <a href="{link('/privacy/')}">Нууцлал</a> · © {dt.datetime.now(UB).year} {e(NAME)}</span></div></div></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
 <script src="{link('/app.js')}" defer></script>
 {"".join(sorted(EMBED_SCRIPTS))}</body></html>"""
@@ -487,6 +487,20 @@ for p in posts:
     origin = URL[: -len(BASE)] if BASE and URL.endswith(BASE) else URL
     og = e(origin + BASE + img) if img.startswith("/") else (e(img) if img.startswith("https://") else "")
     write(f"/a/{p['id']}/", page(p["title"], p.get("dek") or plain(p.get("body")), body_html, f"/a/{p['id']}/", "read", og))
+PRIVACY = """
+<h1>Нууцлалын бодлого</h1>
+<p>Swipe (swipe.mn) нь мэдээний вэб сайт юм. Бид уншигчдаас бүртгэл, нэр, утас, имэйл зэрэг хувийн мэдээлэл цуглуулдаггүй.</p>
+<h2>Хандалтын статистик</h2>
+<p>Сайтын хандалтыг ойлгохын тулд Google Tag Manager / Google Analytics ашигладаг. Эдгээр нь күүки ашиглан нэр нь үл мэдэгдэх статистик (хуудас үзэлт, төхөөрөмжийн төрөл, ойролцоо байршил) цуглуулна. Та хөтчийнхөө тохиргооноос күүкиг хааж болно.</p>
+<h2>Гуравдагч талын агуулга</h2>
+<p>Цаг агаарын мэдээг Open-Meteo, зах зээлийн мэдээг TradingView-ээс, зарим мэдээнд Instagram, X, YouTube, TikTok, Facebook-ийн нийтлэлийг шигтгэж харуулдаг. Эдгээр үйлчилгээ өөрийн нууцлалын бодлогын дагуу ажиллана.</p>
+<h2>Facebook хуудас</h2>
+<p>Swipe-ийн мэдээг Swipe.mn Facebook хуудсанд автоматаар нийтэлдэг. Энэ үйлчилгээ зөвхөн манай хуудсанд нийтлэл оруулах эрхтэй бөгөөд Facebook хэрэглэгчдийн хувийн мэдээллийг цуглуулж, хадгалдаггүй.</p>
+<h2>Мэдээлэл устгуулах</h2>
+<p>Бид хувийн мэдээлэл хадгалдаггүй тул устгах өгөгдөл байхгүй. Асуулт байвал <a href="mailto:beni622121@gmail.com">beni622121@gmail.com</a> хаягаар холбогдоно уу.</p>
+<p><small>Шинэчилсэн: 2026-12-21</small></p>
+"""
+write("/privacy/", page("Нууцлалын бодлого", "Swipe-ийн нууцлалын бодлого", f'<div class="wrap"><article class="story"><div class="body">{PRIVACY}</div></article></div>', "/privacy/", "read"))
 write("/404.html", page("Хуудас олдсонгүй", TAG, empty(f'Хуудас олдсонгүй<br><a class="btn pri" href="{link("/")}">Нүүр хуудас</a>'), "/404.html", "read"))
 
 items = "".join(
