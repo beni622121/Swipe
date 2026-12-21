@@ -15,19 +15,31 @@ OUT = ROOT / "static/uploads/ai"
 KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 API = "https://generativelanguage.googleapis.com/v1beta"
 MAX = int(os.environ.get("MAX_COVERS") or "6")
-AI_V = 3
+AI_V = 4
+REDO_HOURS = float(os.environ.get("REDO_HOURS") or "30")
+POOL = OUT / "pool"
+POOL_SIZE = 8
+TOPICS = [  # trading stories reuse a pool of images per topic, so the free daily quota goes to real news
+    ("crypto", r"биткойн|bitcoin|btc|крипто|crypto|этер|ether|eth|solana|stablecoin|токен", "a glowing physical gold coin with circuit patterns resting on dark stone, blockchain light trails, night"),
+    ("oil", r"нефть|газрын тос|oil|brent|wti|opec|бензин|шатахуун", "oil tanker at sea and refinery towers at dusk, orange flare light"),
+    ("gold", r"алт|gold|мөнгө металл|silver|зэс|copper", "stacked gold bars in a dim vault, warm light, shallow depth of field"),
+    ("fx", r"доллар|юань|евро|рубль|ханш|валют|forex|usd|dollar|yen|иен|төгрөг", "banknotes of many currencies fanned on a dark desk, soft spotlight"),
+    ("rates", r"фрс|fed|хүү|rate|инфляц|inflation|төв банк|central bank|бонд|bond|treasury", "monumental central bank columns at dawn, long shadows, empty stone steps"),
+    ("stocks", r"хувьцаа|stock|s&p|nasdaq|dow|фьючерс|futures|индекс|index|nvidia|apple|tesla", "a wall of abstract glowing green and red market charts without numbers in a dark trading floor, silhouettes"),
+    ("markets", r".", "aerial view of a glowing financial district at night, light trails"),
+]
 HOURS = float(os.environ.get("COVER_HOURS") or "336")
 UB = dt.timezone(dt.timedelta(hours=8))
 
 STYLE = {
-    "politics": "deep navy and electric blue palette, parliament hall interiors, documents, microphones, winter city",
-    "youth": "neon magenta and cyan palette, esports arena lights, stage lights, energetic",
-    "trading": "dark green and lime palette, glowing candlestick charts, coins, trading screens",
-    "economy": "teal and emerald palette, city skyline, abstract growth shapes",
-    "society": "warm orange and amber palette, everyday life, Mongolian steppe and city",
-    "sport": "red and white palette, stadium floodlights, motion blur",
-    "tech": "violet and indigo palette, circuits, devices, holographic light",
-    "culture": "golden ochre palette, traditional Mongolian patterns, felt, ger, heritage",
+    "politics": "deep navy and cool blue accents",
+    "youth": "neon magenta and cyan accents",
+    "trading": "dark green and lime accents",
+    "economy": "teal and emerald accents",
+    "society": "warm amber accents",
+    "sport": "red accents, motion",
+    "tech": "violet and indigo accents",
+    "culture": "golden ochre accents",
 }
 
 
@@ -42,15 +54,18 @@ def http(url, data=None, headers=None, timeout=120):
 
 
 SCENE_SYS = (
-    "You are the art director of a news site in Mongolia. Read the news item (usually in Mongolian) and describe ONE "
-    "concrete, literal visual scene for its cover image, in English, 45-70 words. Show the actual subject: e.g. fuel price "
-    "-> close-up of a fuel pump nozzle and a petrol station at dusk; extreme cold -> frozen river valley, frost, steaming "
-    "breath of horses; trade figures -> container trains and trucks at a border terminal; stock futures -> trading screens. "
-    "Setting: if the story is in Mongolia, use authentic Mongolian settings (Ulaanbaatar's modern glass towers, Soviet-era "
-    "apartment blocks, ger districts on hillsides, snowy steppe, Gobi desert, wooden fences, Land Cruisers, horses). "
-    "NEVER use onion domes, mosques, minarets, palaces or fantasy castles. Never mention brand or company names, logos, stamps or words. Vary the composition; avoid generic office trading screens unless the story is purely about markets. No text, signs, logos, flags, faces or real "
-    "people; people only as small anonymous figures from behind. For tragedies or crime, be calm and symbolic. "
-    "Reply with the scene description only."
+    "You are the photo editor of a Mongolian news site. Read the news item (usually in Mongolian) and write ONE concrete, "
+    "literal scene for its cover image, in English, 50-75 words. First decide WHERE the story happens and depict that "
+    "place accurately: Red Sea -> arid desert coastline, cargo ships, hazy sun; Bangladesh -> dense humid South Asian city "
+    "streets; Europe -> European city; USA -> American city. Show the actual subject of the story (the object, place or "
+    "situation), not a generic symbol. Mongolian settings must be authentic: Ulaanbaatar = Soviet-era apartment blocks, "
+    "modern glass towers, wide avenues, winter smog, Bogd Khan mountain; ger district = white round felt gers and small "
+    "wooden houses behind wooden fences on hillsides with chimney smoke; countryside = vast steppe, Gobi desert, horses, "
+    "livestock, Land Cruisers. Specify camera and light (e.g. 'wide-angle, golden hour', 'aerial drone view, blue hour', "
+    "'close-up, shallow depth of field'). NEVER onion domes, mosques, minarets, palaces or fantasy castles. Never mention "
+    "brand or company names, logos, stamps, screens with text or any words. No faces or real people; people only as small "
+    "anonymous figures seen from behind. For tragedies, crime or conflict be calm and respectful (aftermath, empty street, "
+    "candles), never gore. Reply with the scene description only."
 )
 
 
@@ -100,8 +115,8 @@ def prompt_for(p):
         scene = f"A symbolic scene about: {p.get('dek') or p.get('title','')}"
     return (
         f"{scene} "
-        "Style: premium editorial cover illustration, cinematic semi-realistic 3D render, dramatic volumetric light, "
-        f"shallow depth of field, rich detail, magazine quality, color mood: {style}. Wide 16:9 composition. "
+        "Style: award-winning cinematic editorial image, photorealistic detail with a subtle illustrated finish, "
+        f"natural colors, dramatic but realistic light, sharp focus, rich texture, color accent: {style}. Wide 16:9 composition. "
         "No text, no letters, no numbers, no logos, no watermarks, no faces, no onion domes, no palaces."
     )
 
@@ -150,12 +165,15 @@ if _m:  # tolerate a pasted curl line / "Bearer ..." / quotes
     CF_TOKEN = _m.group(1)
 
 
+STEPS = 6
+
+
 def cloudflare(prompt, seed):
     """Cloudflare Workers AI, FLUX.1 schnell: free 10,000 neurons/day (~150+ images)."""
     if not (CF_ID and CF_TOKEN):
         return None, None
     url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
-    body = json.dumps({"prompt": prompt[:2000], "steps": 6}).encode()
+    body = json.dumps({"prompt": prompt[:2000], "steps": STEPS}).encode()
     try:
         res = json.loads(http(url, data=body, headers={"Authorization": f"Bearer {CF_TOKEN}", "Content-Type": "application/json"}))
         img = (res.get("result") or {}).get("image")
@@ -195,6 +213,14 @@ def to_jpeg(raw):
     return buf.getvalue()
 
 
+def set_image(f, p, path):
+    p["image"] = path
+    p["imageAlt"] = "Мэдээний сэдвийг илэрхийлсэн AI чимэглэл"
+    p["imageCredit"] = "Чимэглэл: AI-аар бүтээв (бодит зураг биш)"
+    p["aiV"] = AI_V
+    f.write_text(json.dumps(p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     now = dt.datetime.now(UB)
@@ -207,7 +233,8 @@ def main():
         if p.get("draft") or p.get("noAiImage"):
             continue
         img = str(p.get("image") or "")
-        if img and not (img.startswith("/uploads/ai/") and p.get("aiV", 1) < AI_V):
+        redo = img.startswith("/uploads/ai/") and p.get("aiV", 1) < AI_V
+        if img and not redo:
             continue
         try:
             d = dt.datetime.fromisoformat(str(p.get("date", "")).replace("Z", "+00:00"))
@@ -215,17 +242,47 @@ def main():
             continue
         if d.tzinfo is None:
             d = d.replace(tzinfo=UB)
-        if now - d > dt.timedelta(hours=HOURS):
+        if now - d > dt.timedelta(hours=REDO_HOURS if img else HOURS):
             continue
         todo.append((d, f, p))
-    todo.sort(key=lambda x: x[0], reverse=True)
+    # real news first (newest first), trading after; trading mostly reuses the pool
+    todo.sort(key=lambda x: (x[2].get("cat") == "trading", -x[0].timestamp()))
     log(f"{len(todo)} posts need a cover")
     models = gemini_models() if KEY else []
     log("image models:", models[:4])
     made, fails = 0, 0
+    global STEPS
+    POOL.mkdir(parents=True, exist_ok=True)
     for _, f, p in todo[:MAX]:
-        pr = prompt_for(p)
         seed = int(re.sub(r"\D", "", f.stem)[-9:] or 1)
+        if p.get("cat") == "trading":
+            text = f"{p.get('title','')} {p.get('dek','')}".lower()
+            key, _, scene = next(t for t in TOPICS if re.search(t[1], text))
+            have = sorted(POOL.glob(f"{key}-*.jpg"))
+            if len(have) >= POOL_SIZE:
+                pick = have[seed % len(have)]
+                set_image(f, p, "/uploads/ai/pool/" + pick.name)
+                made += 1
+                log(f"cover {f.stem} reused pool {pick.name}")
+                continue
+            pr = (f"{scene}. Style: award-winning cinematic editorial image, photorealistic, dramatic realistic light, "
+                  "sharp focus, dark green and lime accents. Wide 16:9. No text, no numbers, no logos, no faces.")
+            STEPS = 6
+            raw, src = cloudflare(pr, seed)
+            if raw:
+                try:
+                    jpg = to_jpeg(raw)
+                except Exception:
+                    continue
+                name = f"{key}-{len(have)+1:02d}.jpg"
+                (POOL / name).write_bytes(jpg)
+                set_image(f, p, "/uploads/ai/pool/" + name)
+                made += 1
+                log(f"cover {f.stem} new pool image {name} via {src}")
+                time.sleep(2)
+                continue
+        pr = prompt_for(p)
+        STEPS = 8 if f.stem.startswith("auto") else 6
         raw, src = cloudflare(pr, seed)
         if not raw and models:
             raw, src = gemini_image(pr, models)
@@ -241,11 +298,7 @@ def main():
             log("image decode failed:", ex)
             continue
         (OUT / f"{f.stem}.jpg").write_bytes(jpg)
-        p["image"] = f"/uploads/ai/{f.stem}.jpg"
-        p["imageAlt"] = "Мэдээний сэдвийг илэрхийлсэн AI чимэглэл"
-        p["imageCredit"] = "Чимэглэл: AI-аар бүтээв (бодит зураг биш)"
-        p["aiV"] = AI_V
-        f.write_text(json.dumps(p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        set_image(f, p, f"/uploads/ai/{f.stem}.jpg")
         made += 1
         log(f"cover {f.stem} via {src} ({len(jpg)//1024} KB)")
         time.sleep(2)
