@@ -1,0 +1,37 @@
+name: Админ нэвтрэх үйлчилгээ (Cloudflare Worker)
+
+on:
+  push:
+    branches: [main]
+    paths: ["workers/auth/**", ".github/workflows/auth.yml"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: workers.dev subdomain
+        run: |
+          r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          echo "$r" | head -c 300; echo
+          if ! echo "$r" | grep -q '"subdomain"'; then
+            curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+              --data '{"subdomain":"swipemn"}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | head -c 300; echo
+          fi
+      - name: deploy
+        working-directory: workers/auth
+        run: npx --yes wrangler@4 deploy
+      - name: secret
+        working-directory: workers/auth
+        env:
+          SECRET: ${{ secrets.GH_OAUTH_SECRET }}
+        run: |
+          if [ -n "$SECRET" ]; then printf '%s' "$SECRET" | npx --yes wrangler@4 secret put GITHUB_CLIENT_SECRET; else echo "GH_OAUTH_SECRET not set yet"; fi

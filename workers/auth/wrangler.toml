@@ -1,0 +1,7 @@
+name = "swipe-auth"
+main = "index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://swipe.mn"

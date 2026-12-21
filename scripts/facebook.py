@@ -16,7 +16,7 @@ STATE = ROOT / "content" / "state" / "fb_posted.json"
 UB = dt.timezone(dt.timedelta(hours=8))
 G = "https://graph.facebook.com/v27.0"
 SITE = (os.environ.get("SITE_URL") or "https://swipe.mn").rstrip("/")
-PER_DAY = int(os.environ.get("FB_PER_DAY") or "10")
+PER_DAY = int(os.environ.get("FB_PER_DAY") or "14")
 
 raw = os.environ.get("FB_PAGE_TOKEN", "").strip()
 m = re.search(r"EAA[A-Za-z0-9]+", raw)  # tolerate quotes / extra text around the token
@@ -58,7 +58,8 @@ def main():
         print(0)
         return
     todo = []
-    for f in sorted(POSTS.glob(f"auto{today}-*.json")):
+    # morning stories (auto<date>-NN) and stories the editor added by hand today (<date>-HHMMSS)
+    for f in sorted(list(POSTS.glob(f"auto{today}-*.json")) + list(POSTS.glob(f"{today}-*.json"))):
         p = json.loads(f.read_text(encoding="utf-8"))
         if f.stem in done or p.get("draft") or p.get("noFacebook"):
             continue
@@ -68,7 +69,7 @@ def main():
         print(0)
         return
     # stories that already have their picture first (Facebook shows it), featured first, then in order
-    todo.sort(key=lambda x: (not x[1].get("image"), not x[1].get("featured"), x[0]))
+    todo.sort(key=lambda x: (not x[1].get("image"), x[0].startswith("auto"), not x[1].get("featured"), x[0]))
     stem, p = todo[0]
     link = f"{SITE}/a/{stem}/"
     try:  # make Facebook (re)read the og: tags so the picture shows
